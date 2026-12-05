@@ -1,14 +1,15 @@
 "use client";
 
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
 import {
   createEpubBlob,
   normalizeEpubInput,
   suggestedFilename,
+  type EpubFormat,
 } from "@/lib/epub/create-epub";
 import { downloadFile } from "@/lib/export/export-utils";
 
-const SAMPLE = `# Een ochtend aan het water
+const SAMPLE_PLAIN = `# Een ochtend aan het water
 
 De mist hing laag over het kanaal. Alleen de roeiriemen klonken, regelmatig en zacht.
 
@@ -18,24 +19,72 @@ Aan de overkant stond een wilg die al jaren dezelfde kant op leunde, alsof hij m
 
 Tegen de middag brak de zon door. Het water werd spiegelglad, en de stad kwam weer dichterbij.`;
 
+const SAMPLE_MARKDOWN = `# Een ochtend aan het water
+
+De mist hing **laag** over het kanaal. Alleen de *roeiriemen* klonken, regelmatig en zacht.
+
+## Wat er te zien was
+
+- Een wilg aan de overkant
+- Een smalle jaagpadstrook
+- Een enkele fiets zonder bel
+
+> Alsof de stad even was vergeten.
+
+Later kwam er een briefje:
+
+\`\`\`
+Vertrek bij zonsopgang.
+Neem water mee.
+\`\`\`
+
+Meer over waterwegen: [Rijkswaterstaat](https://www.rijkswaterstaat.nl).
+
+# Later die dag
+
+Tegen de middag brak de zon door. Het water werd spiegelglad, en de stad kwam weer dichterbij.
+
+1. Koffie zetten
+2. Notities ordenen
+3. Verder varen
+`;
+
 export function EpubPageClient() {
   const titleId = useId();
   const authorId = useId();
   const languageId = useId();
   const textId = useId();
   const fileId = useId();
+  const formatId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("Mijn boek");
   const [author, setAuthor] = useState("");
   const [language, setLanguage] = useState("nl");
+  const [format, setFormat] = useState<EpubFormat>("plain");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [doneName, setDoneName] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const preview = normalizeEpubInput({ title, author, language, text });
+  const preview = normalizeEpubInput({ title, author, language, text, format });
   const canGenerate = text.trim().length > 0 && !pending;
+
+  const markdownPreview = useMemo(() => {
+    if (format !== "markdown" || !text.trim()) return "";
+    return normalizeEpubInput({
+      title,
+      author,
+      language,
+      text,
+      format,
+    }).chapters
+      .map(
+        (chapter) =>
+          `<h1>${escapePreview(chapter.title)}</h1>\n${chapter.bodyXhtml}`,
+      )
+      .join("\n");
+  }, [format, text, title, author, language]);
 
   const onFile = async (file: File | null) => {
     if (!file) return;
@@ -44,12 +93,18 @@ export function EpubPageClient() {
     try {
       const content = await file.text();
       setText(content);
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".md") || lower.endsWith(".markdown")) {
+        setFormat("markdown");
+      }
       if (!title.trim() || title === "Mijn boek") {
         const base = file.name.replace(/\.[^.]+$/, "").trim();
         if (base) setTitle(base);
       }
     } catch {
-      setError("Dit bestand kon niet worden gelezen. Probeer een .txt-bestand.");
+      setError(
+        "Dit bestand kon niet worden gelezen. Probeer een .txt- of .md-bestand.",
+      );
     }
   };
 
@@ -62,14 +117,34 @@ export function EpubPageClient() {
           setError("Plak of typ eerst wat tekst.");
           return;
         }
-        const blob = await createEpubBlob({ title, author, language, text });
+        const blob = await createEpubBlob({
+          title,
+          author,
+          language,
+          text,
+          format,
+        });
         const filename = suggestedFilename(title);
         downloadFile(blob, filename, "application/epub+zip");
         setDoneName(filename);
       } catch {
-        setError("Er ging iets mis bij het maken van de EPUB. Probeer het opnieuw.");
+        setError(
+          "Er ging iets mis bij het maken van de EPUB. Probeer het opnieuw.",
+        );
       }
     });
+  };
+
+  const loadSample = () => {
+    if (format === "markdown") {
+      setText(SAMPLE_MARKDOWN);
+    } else {
+      setText(SAMPLE_PLAIN);
+    }
+    setTitle("Een ochtend aan het water");
+    setAuthor("Voorbeeld");
+    setError(null);
+    setDoneName(null);
   };
 
   return (
@@ -80,8 +155,8 @@ export function EpubPageClient() {
         <p className="katern-brand">Katern</p>
         <h1 className="katern-headline">Tekst wordt een EPUB</h1>
         <p className="katern-lead">
-          Plak je tekst, geef een titel, en download een leesbaar e-boek voor
-          je e-reader.
+          Plak platte tekst of Markdown, geef een titel, en download een
+          leesbaar e-boek voor je e-reader.
         </p>
       </header>
 
@@ -132,20 +207,60 @@ export function EpubPageClient() {
             </label>
           </div>
 
+          <fieldset className="katern-format">
+            <legend>Invoer</legend>
+            <div
+              className="katern-format-options"
+              role="radiogroup"
+              aria-labelledby={formatId}
+            >
+              <span id={formatId} className="katern-sr-only">
+                Invoerformaat
+              </span>
+              <label className="katern-format-option">
+                <input
+                  type="radio"
+                  name="katern-format"
+                  value="plain"
+                  checked={format === "plain"}
+                  onChange={() => {
+                    setFormat("plain");
+                    setDoneName(null);
+                  }}
+                />
+                <span>Platte tekst</span>
+              </label>
+              <label className="katern-format-option">
+                <input
+                  type="radio"
+                  name="katern-format"
+                  value="markdown"
+                  checked={format === "markdown"}
+                  onChange={() => {
+                    setFormat("markdown");
+                    setDoneName(null);
+                  }}
+                />
+                <span>Markdown</span>
+              </label>
+            </div>
+            <p className="katern-format-note">
+              {format === "markdown"
+                ? "Koppen, lijsten, vet/cursief, citaten, code en links gaan mee in de EPUB-lay-out."
+                : "Tekst zonder opmaak. Gebruik # voor hoofdstukken."}
+            </p>
+          </fieldset>
+
           <div className="katern-text-block">
             <div className="katern-text-head">
-              <label htmlFor={textId}>Tekst</label>
+              <label htmlFor={textId}>
+                {format === "markdown" ? "Markdown" : "Tekst"}
+              </label>
               <div className="katern-text-actions">
                 <button
                   type="button"
                   className="katern-ghost"
-                  onClick={() => {
-                    setText(SAMPLE);
-                    setTitle("Een ochtend aan het water");
-                    setAuthor("Voorbeeld");
-                    setError(null);
-                    setDoneName(null);
-                  }}
+                  onClick={loadSample}
                 >
                   Voorbeeld laden
                 </button>
@@ -154,41 +269,79 @@ export function EpubPageClient() {
                   className="katern-ghost"
                   onClick={() => fileRef.current?.click()}
                 >
-                  .txt openen
+                  Bestand openen
                 </button>
                 <input
                   ref={fileRef}
                   id={fileId}
                   type="file"
-                  accept=".txt,text/plain"
+                  accept=".txt,.md,.markdown,text/plain,text/markdown"
                   className="katern-sr-only"
                   onChange={(e) => onFile(e.target.files?.[0] ?? null)}
                 />
               </div>
             </div>
-            <textarea
-              id={textId}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setDoneName(null);
-              }}
-              placeholder={
-                "Plak hier je tekst…\n\nTip: begin een nieuw hoofdstuk met # Titel"
+
+            <div
+              className={
+                format === "markdown"
+                  ? "katern-editor katern-editor-split"
+                  : "katern-editor"
               }
-              rows={16}
-              spellCheck
-            />
+            >
+              <textarea
+                id={textId}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setDoneName(null);
+                }}
+                placeholder={
+                  format === "markdown"
+                    ? "Plak hier Markdown…\n\n# Hoofdstuk\n## Paragraaf\n**vet**, *cursief*, lijsten, links…"
+                    : "Plak hier je tekst…\n\nTip: begin een nieuw hoofdstuk met # Titel"
+                }
+                rows={16}
+                spellCheck={format === "plain"}
+              />
+
+              {format === "markdown" ? (
+                <div className="katern-md-preview" aria-live="polite">
+                  <p className="katern-md-preview-label">Voorbeeld lay-out</p>
+                  {markdownPreview ? (
+                    <div
+                      className="katern-md-preview-body"
+                      dangerouslySetInnerHTML={{ __html: markdownPreview }}
+                    />
+                  ) : (
+                    <p className="katern-md-preview-empty">
+                      Typ of plak Markdown om de lay-out te zien.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
             <p className="katern-hint">
-              Gebruik <code># Hoofdstuk</code> voor een nieuwe sectie. Lege
-              regels worden alinea&apos;s.
+              {format === "markdown" ? (
+                <>
+                  Een <code>#</code>-regel start een nieuw hoofdstuk.{" "}
+                  <code>##</code> en verdere Markdown-opmaak blijven in het
+                  hoofdstuk zichtbaar.
+                </>
+              ) : (
+                <>
+                  Gebruik <code># Hoofdstuk</code> voor een nieuwe sectie. Lege
+                  regels worden alinea&apos;s.
+                </>
+              )}
             </p>
           </div>
 
           <div className="katern-footer">
             <p className="katern-preview" aria-live="polite">
               {text.trim()
-                ? `${preview.chapters.length} hoofdstuk${preview.chapters.length === 1 ? "" : "ken"} · klaar om te downloaden`
+                ? `${preview.chapters.length} hoofdstuk${preview.chapters.length === 1 ? "" : "ken"} · ${format === "markdown" ? "Markdown" : "platte tekst"} · klaar om te downloaden`
                 : "Nog geen tekst"}
             </p>
             <button
@@ -214,4 +367,12 @@ export function EpubPageClient() {
       </main>
     </div>
   );
+}
+
+function escapePreview(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }

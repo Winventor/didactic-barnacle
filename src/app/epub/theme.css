@@ -36,7 +36,7 @@
 .katern-main {
   position: relative;
   z-index: 1;
-  width: min(920px, calc(100% - 2rem));
+  width: min(1080px, calc(100% - 2rem));
   margin-inline: auto;
 }
 
@@ -153,11 +153,175 @@
   gap: 0.4rem;
 }
 
+.katern-format {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--k-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, white 55%, var(--k-paper));
+}
+
+.katern-format legend {
+  padding: 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k-ink-soft);
+}
+
+.katern-format-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+}
+
+.katern-format-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.katern-format-option input {
+  accent-color: var(--k-moss);
+  width: 1rem;
+  height: 1rem;
+}
+
+.katern-format-note {
+  margin: 0.65rem 0 0;
+  font-size: 0.92rem;
+  color: var(--k-ink-soft);
+  line-height: 1.45;
+}
+
+.katern-editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.katern-editor-split {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 900px) {
+  .katern-editor-split {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+}
+
 .katern-text-block textarea {
   min-height: 22rem;
   resize: vertical;
   line-height: 1.55;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+}
+
+.katern-md-preview {
+  min-height: 22rem;
+  border: 1px solid var(--k-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, white 82%, var(--k-paper));
+  padding: 0.85rem 1rem 1rem;
+  overflow: auto;
+}
+
+.katern-md-preview-label {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k-ink-soft);
+}
+
+.katern-md-preview-empty {
+  margin: 0;
+  color: var(--k-ink-soft);
+}
+
+.katern-md-preview-body {
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--k-ink);
+}
+
+.katern-md-preview-body h1 {
+  font-family: var(--font-katern-display), Fraunces, Georgia, serif;
+  font-size: 1.55rem;
+  margin: 0 0 0.75rem;
+  line-height: 1.25;
+}
+
+.katern-md-preview-body h2 {
+  font-size: 1.25rem;
+  margin: 1.2em 0 0.45em;
+}
+
+.katern-md-preview-body h3 {
+  font-size: 1.08rem;
+  margin: 1em 0 0.4em;
+}
+
+.katern-md-preview-body p {
+  margin: 0 0 0.85em;
+}
+
+.katern-md-preview-body ul,
+.katern-md-preview-body ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.4em;
+}
+
+.katern-md-preview-body ul {
+  list-style-type: disc;
+}
+
+.katern-md-preview-body ol {
+  list-style-type: decimal;
+}
+
+.katern-md-preview-body li {
+  margin: 0 0 0.3em;
+  display: list-item;
+}
+
+.katern-md-preview-body blockquote {
+  margin: 0 0 0.85em;
+  padding-left: 0.85em;
+  border-left: 3px solid color-mix(in srgb, var(--k-moss) 45%, #bbb);
+  color: var(--k-ink-soft);
+  font-style: italic;
+}
+
+.katern-md-preview-body pre {
+  margin: 0 0 0.85em;
+  padding: 0.7em 0.85em;
+  background: color-mix(in srgb, var(--k-ink) 6%, white);
+  border: 1px solid var(--k-line);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}
+
+.katern-md-preview-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.katern-md-preview-body a {
+  color: var(--k-moss-deep);
+}
+
+.katern-md-preview-body hr {
+  border: none;
+  border-top: 1px solid var(--k-line);
+  margin: 1.2em 0;
 }
 
 .katern-hint {

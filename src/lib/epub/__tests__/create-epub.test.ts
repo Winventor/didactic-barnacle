@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { createEpubBlob, normalizeEpubInput, suggestedFilename } from "../create-epub";
+import { markdownToXhtml } from "../markdown-to-xhtml";
 import { parseChapters } from "../parse-chapters";
 import { escapeXml, slugify } from "../xml";
 
-describe("parseChapters", () => {
+describe("parseChapters (plain)", () => {
   it("splits on markdown headings and blank lines", () => {
     const chapters = parseChapters(
       `# Eén
@@ -17,27 +18,69 @@ Tweede alinea.
 
 Alleen dit.`,
       "Fallback",
+      "plain",
     );
 
     expect(chapters).toHaveLength(2);
-    expect(chapters[0]).toEqual({
-      title: "Eén",
-      paragraphs: ["Eerste alinea.", "Tweede alinea."],
-    });
+    expect(chapters[0].title).toBe("Eén");
+    expect(chapters[0].bodyXhtml).toContain("<p>Eerste alinea.</p>");
+    expect(chapters[0].bodyXhtml).toContain("<p>Tweede alinea.</p>");
     expect(chapters[1]).toEqual({
       title: "Twee",
-      paragraphs: ["Alleen dit."],
+      bodyXhtml: "<p>Alleen dit.</p>",
     });
   });
 
   it("uses a single chapter without headings", () => {
     const chapters = parseChapters("Hallo wereld.\n\nNog een zin.", "Mijn boek");
-    expect(chapters).toEqual([
-      {
-        title: "Mijn boek",
-        paragraphs: ["Hallo wereld.", "Nog een zin."],
-      },
-    ]);
+    expect(chapters).toHaveLength(1);
+    expect(chapters[0].title).toBe("Mijn boek");
+    expect(chapters[0].bodyXhtml).toContain("<p>Hallo wereld.</p>");
+    expect(chapters[0].bodyXhtml).toContain("<p>Nog een zin.</p>");
+  });
+});
+
+describe("parseChapters (markdown)", () => {
+  it("keeps markdown layout inside chapters", () => {
+    const chapters = parseChapters(
+      `# Start
+
+Dit is **vet** en *cursief*.
+
+## Subkop
+
+- één
+- twee
+
+# Slot
+
+Klaar.`,
+      "Boek",
+      "markdown",
+    );
+
+    expect(chapters).toHaveLength(2);
+    expect(chapters[0].title).toBe("Start");
+    expect(chapters[0].bodyXhtml).toContain("<strong>vet</strong>");
+    expect(chapters[0].bodyXhtml).toContain("<em>cursief</em>");
+    expect(chapters[0].bodyXhtml).toContain("<h2>");
+    expect(chapters[0].bodyXhtml).toContain("<ul>");
+    expect(chapters[0].bodyXhtml).toContain("<li>");
+    expect(chapters[1].title).toBe("Slot");
+  });
+});
+
+describe("markdownToXhtml", () => {
+  it("emits xhtml-friendly tags and escapes raw html", () => {
+    const html = markdownToXhtml('Hallo <script>alert(1)</script> en een break  \nregel');
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).not.toContain("<script>");
+  });
+
+  it("renders links and blockquotes", () => {
+    const html = markdownToXhtml("> citaat\n\n[Cursor](https://cursor.com)");
+    expect(html).toContain("<blockquote>");
+    expect(html).toContain('href="https://cursor.com"');
   });
 });
 
@@ -87,6 +130,33 @@ Laatste zin.`,
     expect(chapter).not.toContain("<haakjes>");
   });
 
+  it("embeds markdown formatting in chapter xhtml", async () => {
+    const blob = await createEpubBlob({
+      title: "MD boek",
+      format: "markdown",
+      text: `# Opening
+
+**Belangrijk** punt.
+
+- alpha
+- beta
+
+\`\`\`
+regel één
+regel twee
+\`\`\`
+`,
+    });
+
+    const zip = await JSZip.loadAsync(blob);
+    const chapter = await zip.file("EPUB/chapter-001.xhtml")!.async("string");
+    const css = await zip.file("EPUB/styles.css")!.async("string");
+    expect(chapter).toContain("<strong>Belangrijk</strong>");
+    expect(chapter).toContain("<ul>");
+    expect(css).toContain("blockquote");
+    expect(chapter).toMatch(/<pre><code[^>]*>regel één\nregel twee\n?<\/code><\/pre>/);
+  });
+
   it("normalizes empty metadata", () => {
     const normalized = normalizeEpubInput({
       title: "  ",
@@ -95,6 +165,7 @@ Laatste zin.`,
     expect(normalized.title).toBe("Zonder titel");
     expect(normalized.author).toBe("Onbekende auteur");
     expect(normalized.language).toBe("nl");
+    expect(normalized.format).toBe("plain");
     expect(normalized.chapters).toHaveLength(1);
   });
 });

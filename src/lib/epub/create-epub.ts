@@ -1,5 +1,9 @@
 import JSZip from "jszip";
-import { parseChapters, type EpubChapter } from "./parse-chapters";
+import {
+  parseChapters,
+  type EpubChapter,
+  type EpubFormat,
+} from "./parse-chapters";
 import { escapeXml, slugify } from "./xml";
 
 export type CreateEpubInput = {
@@ -7,40 +11,119 @@ export type CreateEpubInput = {
   author?: string;
   language?: string;
   text: string;
+  format?: EpubFormat;
 };
 
 const STYLESHEET = `body {
   font-family: Georgia, "Times New Roman", serif;
-  line-height: 1.6;
+  line-height: 1.65;
   margin: 1.2em;
   color: #1a1a1a;
 }
 h1 {
   font-size: 1.6em;
-  margin: 0 0 1em;
+  margin: 0 0 0.85em;
   line-height: 1.25;
+}
+h2 {
+  font-size: 1.3em;
+  margin: 1.4em 0 0.55em;
+  line-height: 1.3;
+}
+h3 {
+  font-size: 1.12em;
+  margin: 1.2em 0 0.45em;
+  line-height: 1.35;
 }
 p {
   margin: 0 0 0.9em;
   text-indent: 0;
 }
-.author {
+ul, ol {
+  margin: 0 0 0.9em 1.2em;
+  padding: 0;
+}
+ul {
+  list-style-type: disc;
+}
+ol {
+  list-style-type: decimal;
+}
+li {
+  margin: 0 0 0.35em;
+}
+blockquote {
+  margin: 0 0 0.9em;
+  padding: 0.15em 0 0.15em 0.9em;
+  border-left: 3px solid #bbb;
+  color: #333;
   font-style: italic;
-  color: #444;
+}
+pre {
+  margin: 0 0 0.9em;
+  padding: 0.75em 0.9em;
+  background: #f3f3f3;
+  border: 1px solid #ddd;
+  overflow-x: auto;
+  font-size: 0.92em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+code {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.92em;
+}
+pre code {
+  font-size: 1em;
+}
+a {
+  color: #0b5f4b;
+  text-decoration: underline;
+}
+hr {
+  border: none;
+  border-top: 1px solid #ccc;
+  margin: 1.4em 0;
+}
+strong {
+  font-weight: bold;
+}
+em {
+  font-style: italic;
+}
+table {
+  border-collapse: collapse;
+  margin: 0 0 0.9em;
+  width: 100%;
+}
+th, td {
+  border: 1px solid #ccc;
+  padding: 0.35em 0.5em;
+  text-align: left;
+}
+th {
+  background: #f3f3f3;
+}
+img {
+  max-width: 100%;
+  height: auto;
 }
 `;
+
+function chapterBodyOrPlaceholder(fragment: string): string {
+  if (!fragment.trim()) {
+    return "<p><em>(Geen tekst in dit hoofdstuk.)</em></p>";
+  }
+  // Do not indent lines: that would corrupt <pre><code> content.
+  return fragment.trim();
+}
 
 function buildChapterXhtml(
   bookTitle: string,
   chapter: EpubChapter,
   index: number,
 ): string {
-  const body =
-    chapter.paragraphs.length > 0
-      ? chapter.paragraphs
-          .map((p) => `    <p>${escapeXml(p)}</p>`)
-          .join("\n")
-      : "    <p><em>(Geen tekst in dit hoofdstuk.)</em></p>";
+  const body = chapterBodyOrPlaceholder(chapter.bodyXhtml);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
@@ -145,13 +228,15 @@ export function normalizeEpubInput(input: CreateEpubInput): {
   title: string;
   author: string;
   language: string;
+  format: EpubFormat;
   chapters: EpubChapter[];
 } {
   const title = input.title.trim() || "Zonder titel";
   const author = (input.author ?? "").trim() || "Onbekende auteur";
   const language = (input.language ?? "nl").trim() || "nl";
-  const chapters = parseChapters(input.text, title);
-  return { title, author, language, chapters };
+  const format: EpubFormat = input.format === "markdown" ? "markdown" : "plain";
+  const chapters = parseChapters(input.text, title, format);
+  return { title, author, language, format, chapters };
 }
 
 /** Build a valid EPUB 3 blob from title/author/text. */
@@ -189,4 +274,4 @@ export function suggestedFilename(title: string): string {
   return `${slugify(title)}.epub`;
 }
 
-export type { EpubChapter };
+export type { EpubChapter, EpubFormat };
