@@ -15,6 +15,18 @@ Moderne, responsieve webapplicatie waarmee openbare beleidsdocumenten uit [OpenR
 | Windkracht Vier | https://winventor.github.io/didactic-barnacle/windkracht-vier/ |
 | Katern (tekst → EPUB) | https://winventor.github.io/didactic-barnacle/epub/ |
 
+### Katern als macOS-app (DMG)
+
+Op een Mac:
+
+```bash
+cd katern-desktop
+npm install
+npm run dist:mac
+```
+
+Daarna open je `katern-desktop/release/Katern-1.0.0.dmg`. Zie [`katern-desktop/README.md`](./katern-desktop/README.md).
+
 Foto’s vanaf iPhone: upload via GitHub naar [`public/windkracht-vier/fotos/`](public/windkracht-vier/fotos/README.md) (niet via Cursor-chat).
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Winventor/didactic-barnacle)
