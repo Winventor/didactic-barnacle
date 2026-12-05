@@ -177,6 +177,8 @@ export function buildNav(chapters: EpubChapter[]): string {
   const items = chapters
     .map((chapter) => {
       const href = `${chapter.id}.xhtml`;
+      // Chapter links open the chapter file (the relevant text). Section links
+      // use in-file anchors for ## headings inside that chapter.
       const sectionItems = chapter.sections
         .filter((section) => section.level === 2)
         .map(
@@ -190,7 +192,7 @@ export function buildNav(chapters: EpubChapter[]): string {
           ? `\n      <ol>\n${sectionItems}\n      </ol>`
           : "";
 
-      return `      <li><a href="${href}#${escapeXml(chapter.id)}-title">${escapeXml(chapter.title)}</a>${nested}</li>`;
+      return `      <li><a href="${href}">${escapeXml(chapter.title)}</a>${nested}</li>`;
     })
     .join("\n");
 

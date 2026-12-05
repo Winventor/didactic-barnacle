@@ -165,8 +165,8 @@ Einde.`,
       opf.indexOf('<itemref idref="chapter-001" />'),
     );
     expect(nav).toContain("Inhoudsopgave");
-    expect(nav).toContain('href="chapter-001.xhtml#chapter-001-title"');
-    expect(nav).toContain('href="chapter-002.xhtml#chapter-002-title"');
+    expect(nav).toContain('href="chapter-001.xhtml"');
+    expect(nav).toContain('href="chapter-002.xhtml"');
     expect(nav).toMatch(/href="chapter-001\.xhtml#[^"]*details"/i);
     expect(chapter).toMatch(/<h2[^>]*id="[^"]*details"/i);
   });
@@ -229,8 +229,9 @@ Slot.`,
       "markdown",
     );
     const nav = buildNav(chapters);
-    expect(nav).toContain('href="chapter-001.xhtml#chapter-001-title"');
+    expect(nav).toContain('href="chapter-001.xhtml"');
     expect(nav).toContain("Paragraaf");
-    expect(nav).toContain('href="chapter-002.xhtml#chapter-002-title"');
+    expect(nav).toContain('href="chapter-002.xhtml"');
+    expect(nav).toMatch(/href="chapter-001\.xhtml#[^"]+"/);
   });
 });

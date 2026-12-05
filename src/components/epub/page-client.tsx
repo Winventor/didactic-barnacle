@@ -57,6 +57,7 @@ export function EpubPageClient() {
   const fileId = useId();
   const formatId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const previewBodyRef = useRef<HTMLDivElement>(null);
 
   const [title, setTitle] = useState("Mijn boek");
@@ -87,6 +88,31 @@ export function EpubPageClient() {
       .join("\n");
   }, [format, text, title, author, language]);
 
+  const jumpToSourceHeading = (headingTitle: string, level?: 1 | 2 | 3) => {
+    const area = textAreaRef.current;
+    if (!area) return;
+
+    const levels = level ? [level] : ([1, 2, 3] as const);
+    let index = -1;
+    let marker = "";
+    for (const current of levels) {
+      marker = `${"#".repeat(current)} ${headingTitle}`;
+      index = text.indexOf(marker);
+      if (index >= 0) break;
+    }
+    if (index < 0) return;
+
+    area.focus();
+    area.setSelectionRange(index, index + marker.length);
+
+    const before = text.slice(0, index);
+    const lineNumber = before.split("\n").length - 1;
+    const styles = window.getComputedStyle(area);
+    const lineHeight = Number.parseFloat(styles.lineHeight) || 22;
+    const paddingTop = Number.parseFloat(styles.paddingTop) || 0;
+    area.scrollTop = Math.max(0, lineNumber * lineHeight - paddingTop - 24);
+  };
+
   const jumpToPreviewAnchor = (anchorId: string) => {
     if (format !== "markdown") return;
     const root = previewBodyRef.current;
@@ -106,6 +132,23 @@ export function EpubPageClient() {
     }
 
     target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const jumpToRelevantText = (
+    chapterTitle: string,
+    options?: { sectionTitle?: string; previewAnchorId?: string },
+  ) => {
+    if (options?.sectionTitle) {
+      jumpToSourceHeading(options.sectionTitle, 2);
+    } else {
+      jumpToSourceHeading(chapterTitle, 1);
+    }
+    if (options?.previewAnchorId) {
+      jumpToPreviewAnchor(options.previewAnchorId);
+    } else if (format === "markdown") {
+      const chapter = preview.chapters.find((item) => item.title === chapterTitle);
+      if (chapter) jumpToPreviewAnchor(`${chapter.id}-title`);
+    }
   };
 
   const onFile = async (file: File | null) => {
@@ -278,11 +321,8 @@ export function EpubPageClient() {
               <div className="katern-toc-head">
                 <p className="katern-toc-label">Inhoudsopgave</p>
                 <p className="katern-toc-note">
-                  In de EPUB staat deze inhoudsopgave vooraan; klik daar om naar
-                  een hoofdstuk te springen
-                  {format === "markdown"
-                    ? ". Hier springt een klik naar het voorbeeld rechts."
-                    : "."}
+                  Klik op een item om naar de betreffende tekst te springen. In
+                  de EPUB staat deze inhoudsopgave vooraan met dezelfde links.
                 </p>
               </div>
               <ol className="katern-toc-list">
@@ -296,7 +336,9 @@ export function EpubPageClient() {
                         href={`#${chapter.id}-title`}
                         onClick={(event) => {
                           event.preventDefault();
-                          jumpToPreviewAnchor(`${chapter.id}-title`);
+                          jumpToRelevantText(chapter.title, {
+                            previewAnchorId: `${chapter.id}-title`,
+                          });
                         }}
                       >
                         {chapter.title}
@@ -309,7 +351,10 @@ export function EpubPageClient() {
                                 href={`#${section.id}`}
                                 onClick={(event) => {
                                   event.preventDefault();
-                                  jumpToPreviewAnchor(section.id);
+                                  jumpToRelevantText(chapter.title, {
+                                    sectionTitle: section.title,
+                                    previewAnchorId: section.id,
+                                  });
                                 }}
                               >
                                 {section.title}
@@ -364,6 +409,7 @@ export function EpubPageClient() {
               }
             >
               <textarea
+                ref={textAreaRef}
                 id={textId}
                 value={text}
                 onChange={(e) => {
