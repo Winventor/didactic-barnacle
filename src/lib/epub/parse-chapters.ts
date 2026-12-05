@@ -1,15 +1,22 @@
+import { annotateBodyHeadings, type TocSection } from "./headings";
 import { markdownToXhtml } from "./markdown-to-xhtml";
 import { escapeXml } from "./xml";
 
 export type EpubFormat = "plain" | "markdown";
 
 export type EpubChapter = {
+  id: string;
   title: string;
   bodyXhtml: string;
+  sections: TocSection[];
 };
 
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
 const H1_RE = /^#\s+(.+)$/;
+
+function chapterId(index: number): string {
+  return `chapter-${String(index + 1).padStart(3, "0")}`;
+}
 
 function flushParagraph(buffer: string[], paragraphs: string[]): void {
   const text = buffer.join(" ").replace(/\s+/g, " ").trim();
@@ -22,6 +29,21 @@ function paragraphsToXhtml(paragraphs: string[]): string {
   return paragraphs.map((p) => `<p>${escapeXml(p)}</p>`).join("\n");
 }
 
+function finalizeChapter(
+  index: number,
+  title: string,
+  bodyXhtml: string,
+): EpubChapter {
+  const id = chapterId(index);
+  const annotated = annotateBodyHeadings(bodyXhtml, id);
+  return {
+    id,
+    title,
+    bodyXhtml: annotated.bodyXhtml,
+    sections: annotated.sections,
+  };
+}
+
 /**
  * Split plain text into chapters.
  * Lines starting with `#`, `##` or `###` start a new chapter.
@@ -32,7 +54,7 @@ export function parsePlainChapters(
   fallbackTitle = "Inhoud",
 ): EpubChapter[] {
   const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-  const chapters: EpubChapter[] = [];
+  const drafts: { title: string; paragraphs: string[] }[] = [];
   let currentTitle = fallbackTitle;
   let paragraphs: string[] = [];
   let buffer: string[] = [];
@@ -41,9 +63,9 @@ export function parsePlainChapters(
   const pushChapter = () => {
     flushParagraph(buffer, paragraphs);
     if (paragraphs.length > 0 || sawHeading) {
-      chapters.push({
+      drafts.push({
         title: currentTitle.trim() || fallbackTitle,
-        bodyXhtml: paragraphsToXhtml(paragraphs),
+        paragraphs: [...paragraphs],
       });
     }
     paragraphs = [];
@@ -69,11 +91,13 @@ export function parsePlainChapters(
 
   pushChapter();
 
-  if (chapters.length === 0) {
-    return [{ title: fallbackTitle, bodyXhtml: "" }];
+  if (drafts.length === 0) {
+    return [finalizeChapter(0, fallbackTitle, "")];
   }
 
-  return chapters;
+  return drafts.map((draft, index) =>
+    finalizeChapter(index, draft.title, paragraphsToXhtml(draft.paragraphs)),
+  );
 }
 
 /**
@@ -86,7 +110,7 @@ export function parseMarkdownChapters(
 ): EpubChapter[] {
   const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const lines = normalized.split("\n");
-  const chapters: { title: string; body: string }[] = [];
+  const drafts: { title: string; body: string }[] = [];
   let currentTitle = fallbackTitle;
   let bodyLines: string[] = [];
   let sawHeading = false;
@@ -94,7 +118,7 @@ export function parseMarkdownChapters(
   const pushChapter = () => {
     const body = bodyLines.join("\n").trim();
     if (body || sawHeading) {
-      chapters.push({
+      drafts.push({
         title: currentTitle.trim() || fallbackTitle,
         body,
       });
@@ -115,14 +139,13 @@ export function parseMarkdownChapters(
 
   pushChapter();
 
-  if (chapters.length === 0) {
-    return [{ title: fallbackTitle, bodyXhtml: "" }];
+  if (drafts.length === 0) {
+    return [finalizeChapter(0, fallbackTitle, "")];
   }
 
-  return chapters.map((chapter) => ({
-    title: chapter.title,
-    bodyXhtml: markdownToXhtml(chapter.body),
-  }));
+  return drafts.map((draft, index) =>
+    finalizeChapter(index, draft.title, markdownToXhtml(draft.body)),
+  );
 }
 
 export function parseChapters(
@@ -134,3 +157,5 @@ export function parseChapters(
     ? parseMarkdownChapters(text, fallbackTitle)
     : parsePlainChapters(text, fallbackTitle);
 }
+
+export type { TocSection };

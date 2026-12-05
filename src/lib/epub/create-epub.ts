@@ -108,6 +108,37 @@ img {
   max-width: 100%;
   height: auto;
 }
+nav#toc ol {
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+}
+nav#toc > ol > li {
+  margin: 0 0 0.65em;
+}
+nav#toc > ol > li > a {
+  font-weight: bold;
+  text-decoration: none;
+  color: #0b5f4b;
+}
+nav#toc > ol > li > a:hover,
+nav#toc > ol > li > a:focus {
+  text-decoration: underline;
+}
+nav#toc ol ol {
+  margin: 0.35em 0 0.2em 1.1em;
+  list-style-type: none;
+}
+nav#toc ol ol a {
+  font-weight: normal;
+  text-decoration: none;
+  color: #1a1a1a;
+}
+nav#toc ol ol a:hover,
+nav#toc ol ol a:focus {
+  text-decoration: underline;
+  color: #0b5f4b;
+}
 `;
 
 function chapterBodyOrPlaceholder(fragment: string): string {
@@ -121,7 +152,6 @@ function chapterBodyOrPlaceholder(fragment: string): string {
 function buildChapterXhtml(
   bookTitle: string,
   chapter: EpubChapter,
-  index: number,
 ): string {
   const body = chapterBodyOrPlaceholder(chapter.bodyXhtml);
 
@@ -134,8 +164,8 @@ function buildChapterXhtml(
   <link rel="stylesheet" type="text/css" href="styles.css" />
 </head>
 <body>
-  <section id="chapter-${String(index + 1).padStart(3, "0")}">
-    <h1>${escapeXml(chapter.title || `Hoofdstuk ${index + 1}`)}</h1>
+  <section id="${escapeXml(chapter.id)}">
+    <h1 id="${escapeXml(chapter.id)}-title">${escapeXml(chapter.title || chapter.id)}</h1>
 ${body}
   </section>
 </body>
@@ -143,12 +173,25 @@ ${body}
 `;
 }
 
-function buildNav(chapters: EpubChapter[]): string {
+export function buildNav(chapters: EpubChapter[]): string {
   const items = chapters
-    .map(
-      (chapter, index) =>
-        `      <li><a href="chapter-${String(index + 1).padStart(3, "0")}.xhtml">${escapeXml(chapter.title)}</a></li>`,
-    )
+    .map((chapter) => {
+      const href = `${chapter.id}.xhtml`;
+      const sectionItems = chapter.sections
+        .filter((section) => section.level === 2)
+        .map(
+          (section) =>
+            `        <li><a href="${href}#${escapeXml(section.id)}">${escapeXml(section.title)}</a></li>`,
+        )
+        .join("\n");
+
+      const nested =
+        sectionItems.length > 0
+          ? `\n      <ol>\n${sectionItems}\n      </ol>`
+          : "";
+
+      return `      <li><a href="${href}#${escapeXml(chapter.id)}-title">${escapeXml(chapter.title)}</a>${nested}</li>`;
+    })
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -181,16 +224,13 @@ function buildPackage(
 ): string {
   const manifestChapters = chapters
     .map(
-      (_, index) =>
-        `    <item id="chapter-${String(index + 1).padStart(3, "0")}" href="chapter-${String(index + 1).padStart(3, "0")}.xhtml" media-type="application/xhtml+xml" />`,
+      (chapter) =>
+        `    <item id="${escapeXml(chapter.id)}" href="${escapeXml(chapter.id)}.xhtml" media-type="application/xhtml+xml" />`,
     )
     .join("\n");
 
-  const spine = chapters
-    .map(
-      (_, index) =>
-        `    <itemref idref="chapter-${String(index + 1).padStart(3, "0")}" />`,
-    )
+  const spineChapters = chapters
+    .map((chapter) => `    <itemref idref="${escapeXml(chapter.id)}" />`)
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -208,7 +248,8 @@ function buildPackage(
 ${manifestChapters}
   </manifest>
   <spine>
-${spine}
+    <itemref idref="nav" />
+${spineChapters}
   </spine>
 </package>
 `;
@@ -257,9 +298,8 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
     buildPackage(title, author, language, bookId, chapters, modified),
   );
 
-  chapters.forEach((chapter, index) => {
-    const name = `chapter-${String(index + 1).padStart(3, "0")}.xhtml`;
-    epub.file(name, buildChapterXhtml(title, chapter, index));
+  chapters.forEach((chapter) => {
+    epub.file(`${chapter.id}.xhtml`, buildChapterXhtml(title, chapter));
   });
 
   return zip.generateAsync({

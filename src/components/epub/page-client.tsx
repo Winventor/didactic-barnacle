@@ -57,6 +57,7 @@ export function EpubPageClient() {
   const fileId = useId();
   const formatId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const previewBodyRef = useRef<HTMLDivElement>(null);
 
   const [title, setTitle] = useState("Mijn boek");
   const [author, setAuthor] = useState("");
@@ -81,10 +82,31 @@ export function EpubPageClient() {
     }).chapters
       .map(
         (chapter) =>
-          `<h1>${escapePreview(chapter.title)}</h1>\n${chapter.bodyXhtml}`,
+          `<h1 id="${escapePreview(chapter.id)}-title">${escapePreview(chapter.title)}</h1>\n${chapter.bodyXhtml}`,
       )
       .join("\n");
   }, [format, text, title, author, language]);
+
+  const jumpToPreviewAnchor = (anchorId: string) => {
+    if (format !== "markdown") return;
+    const root = previewBodyRef.current;
+    if (!root) return;
+    const target = root.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`);
+    if (!target) return;
+
+    const panel = root.closest(".katern-md-preview");
+    if (panel instanceof HTMLElement) {
+      const panelRect = panel.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      panel.scrollTo({
+        top: panel.scrollTop + (targetRect.top - panelRect.top) - 16,
+        behavior: "smooth",
+      });
+      return;
+    }
+
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const onFile = async (file: File | null) => {
     if (!file) return;
@@ -251,6 +273,58 @@ export function EpubPageClient() {
             </p>
           </fieldset>
 
+          {text.trim() && preview.chapters.length > 0 ? (
+            <nav className="katern-toc" aria-label="Inhoudsopgave">
+              <div className="katern-toc-head">
+                <p className="katern-toc-label">Inhoudsopgave</p>
+                <p className="katern-toc-note">
+                  In de EPUB staat deze inhoudsopgave vooraan; klik daar om naar
+                  een hoofdstuk te springen
+                  {format === "markdown"
+                    ? ". Hier springt een klik naar het voorbeeld rechts."
+                    : "."}
+                </p>
+              </div>
+              <ol className="katern-toc-list">
+                {preview.chapters.map((chapter) => {
+                  const subSections = chapter.sections.filter(
+                    (section) => section.level === 2,
+                  );
+                  return (
+                    <li key={chapter.id}>
+                      <a
+                        href={`#${chapter.id}-title`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          jumpToPreviewAnchor(`${chapter.id}-title`);
+                        }}
+                      >
+                        {chapter.title}
+                      </a>
+                      {subSections.length > 0 ? (
+                        <ol>
+                          {subSections.map((section) => (
+                            <li key={section.id}>
+                              <a
+                                href={`#${section.id}`}
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  jumpToPreviewAnchor(section.id);
+                                }}
+                              >
+                                {section.title}
+                              </a>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          ) : null}
+
           <div className="katern-text-block">
             <div className="katern-text-head">
               <label htmlFor={textId}>
@@ -310,6 +384,7 @@ export function EpubPageClient() {
                   <p className="katern-md-preview-label">Voorbeeld lay-out</p>
                   {markdownPreview ? (
                     <div
+                      ref={previewBodyRef}
                       className="katern-md-preview-body"
                       dangerouslySetInnerHTML={{ __html: markdownPreview }}
                     />
