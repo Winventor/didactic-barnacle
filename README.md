@@ -13,6 +13,7 @@ Moderne, responsieve webapplicatie waarmee openbare beleidsdocumenten uit [OpenR
 | TES Labour Intelligence | https://winventor.github.io/didactic-barnacle/tes/ |
 | Walda Loopbaanscan | https://winventor.github.io/didactic-barnacle/walda/loopbaanscan/ |
 | Windkracht Vier | https://winventor.github.io/didactic-barnacle/windkracht-vier/ |
+| Katern (tekst → EPUB) | https://winventor.github.io/didactic-barnacle/epub/ |
 
 Foto’s vanaf iPhone: upload via GitHub naar [`public/windkracht-vier/fotos/`](public/windkracht-vier/fotos/README.md) (niet via Cursor-chat).
 

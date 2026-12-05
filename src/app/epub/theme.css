@@ -1,0 +1,304 @@
+.katern-root {
+  --k-ink: #13261f;
+  --k-ink-soft: #3a4f46;
+  --k-paper: #e8eef1;
+  --k-moss: #1f6b57;
+  --k-moss-deep: #134a3c;
+  --k-line: color-mix(in srgb, var(--k-ink) 14%, transparent);
+  --k-glow: color-mix(in srgb, var(--k-moss) 18%, transparent);
+  position: relative;
+  min-height: 100vh;
+  color: var(--k-ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #c5d9d0 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #b9cfe0 0%, transparent 50%),
+    linear-gradient(180deg, #f3f7f8 0%, var(--k-paper) 45%, #dfe8ec 100%);
+  font-family: var(--font-katern-sans), "Source Sans 3", "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+
+.katern-atmosphere {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -12deg,
+    transparent,
+    transparent 11px,
+    color-mix(in srgb, var(--k-ink) 2.2%, transparent) 11px,
+    color-mix(in srgb, var(--k-ink) 2.2%, transparent) 12px
+  );
+  opacity: 0.45;
+  mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+}
+
+.katern-header,
+.katern-main {
+  position: relative;
+  z-index: 1;
+  width: min(920px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.katern-header {
+  padding: clamp(2.5rem, 8vw, 4.5rem) 0 1.5rem;
+  animation: katern-rise 700ms ease-out both;
+}
+
+.katern-brand {
+  margin: 0;
+  font-family: var(--font-katern-display), Fraunces, Georgia, serif;
+  font-size: clamp(2.6rem, 8vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  color: var(--k-moss-deep);
+}
+
+.katern-headline {
+  margin: 0.85rem 0 0;
+  max-width: 16ch;
+  font-family: var(--font-katern-display), Fraunces, Georgia, serif;
+  font-size: clamp(1.45rem, 3.6vw, 2rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.katern-lead {
+  margin: 0.9rem 0 0;
+  max-width: 38ch;
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: var(--k-ink-soft);
+}
+
+.katern-main {
+  padding-bottom: 4rem;
+  animation: katern-rise 850ms 80ms ease-out both;
+}
+
+.katern-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.katern-meta {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .katern-meta {
+    grid-template-columns: 1.4fr 1fr 0.7fr;
+  }
+}
+
+.katern-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.katern-field span,
+.katern-text-head label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--k-ink-soft);
+}
+
+.katern-field input,
+.katern-field select,
+.katern-text-block textarea {
+  width: 100%;
+  border: 1px solid var(--k-line);
+  background: color-mix(in srgb, white 72%, var(--k-paper));
+  color: var(--k-ink);
+  border-radius: 2px;
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.katern-field input:focus,
+.katern-field select:focus,
+.katern-text-block textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--k-moss) 55%, var(--k-line));
+  box-shadow: 0 0 0 3px var(--k-glow);
+  background: #fff;
+}
+
+.katern-text-block {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.katern-text-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.katern-text-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.katern-text-block textarea {
+  min-height: 22rem;
+  resize: vertical;
+  line-height: 1.55;
+  font-size: 1.02rem;
+}
+
+.katern-hint {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--k-ink-soft);
+}
+
+.katern-hint code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  padding: 0.1em 0.35em;
+  background: color-mix(in srgb, var(--k-moss) 10%, white);
+  border-radius: 2px;
+}
+
+.katern-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.35rem;
+}
+
+.katern-preview {
+  margin: 0;
+  color: var(--k-ink-soft);
+  font-size: 0.98rem;
+}
+
+.katern-ghost {
+  appearance: none;
+  border: 1px solid var(--k-line);
+  background: transparent;
+  color: var(--k-ink-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.35rem 0.7rem;
+  border-radius: 2px;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.katern-ghost:hover {
+  color: var(--k-ink);
+  border-color: color-mix(in srgb, var(--k-ink) 28%, transparent);
+  background: color-mix(in srgb, white 50%, transparent);
+}
+
+.katern-cta {
+  appearance: none;
+  border: none;
+  background: var(--k-moss);
+  color: #f4fbf8;
+  font: inherit;
+  font-weight: 600;
+  font-size: 1.02rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: 2px;
+  cursor: pointer;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
+}
+
+.katern-cta::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: #9fd6c4;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 280ms ease;
+}
+
+.katern-cta:hover:not(:disabled) {
+  background: var(--k-moss-deep);
+  transform: translateY(-1px);
+}
+
+.katern-cta:hover:not(:disabled)::after,
+.katern-cta:focus-visible:not(:disabled)::after {
+  transform: scaleX(1);
+}
+
+.katern-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.katern-status {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.katern-status-error {
+  color: #8a1f1f;
+}
+
+.katern-status-ok {
+  color: var(--k-moss-deep);
+}
+
+.katern-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes katern-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .katern-header,
+  .katern-main,
+  .katern-cta,
+  .katern-cta::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
