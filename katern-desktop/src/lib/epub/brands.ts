@@ -16,57 +16,68 @@ export type BrandTheme = {
   rule: string;
   logoMark: string;
   tagline: string;
+  website: string;
 };
 
-/** Fixed house style per handelsnaam — recognizable, not flashy. */
+/**
+ * Brand accents from live sites where available:
+ * - Walda Coaching (waldacoaching.nl Elementor kit): secondary #4692E5
+ * - Mediation Bureau Noord (mediationbureaunoord.nl kit): #14878B / soft #EBF5F6
+ * - Walda Zakelijk: purple direction (no public kit yet)
+ * - Vertrouwenspersoon Noord: warm clay — distinct from blue/purple/teal
+ */
 export const BRANDS: Record<BrandId, BrandTheme> = {
   "walda-coaching": {
     id: "walda-coaching",
     name: "Walda Coaching",
     shortName: "WC",
-    accent: "#5B8FB8",
-    accentSoft: "#E8F1F7",
-    ink: "#2C3A45",
-    paper: "#FBFCFA",
-    rule: "#C9D8E4",
+    accent: "#4692E5",
+    accentSoft: "#EAF3FC",
+    ink: "#494949",
+    paper: "#FCFCFC",
+    rule: "#D5E4F5",
     logoMark: "WC",
     tagline: "Persoonlijke groei en begeleiding",
+    website: "https://waldacoaching.nl",
   },
   "walda-zakelijk": {
     id: "walda-zakelijk",
     name: "Walda Zakelijk",
     shortName: "WZ",
-    accent: "#5A6B7A",
-    accentSoft: "#EEF1F4",
-    ink: "#2A3138",
-    paper: "#FAFBFC",
-    rule: "#D0D6DC",
+    accent: "#6E5A8C",
+    accentSoft: "#F1EDF5",
+    ink: "#3D3648",
+    paper: "#FCFBFD",
+    rule: "#DDD5E6",
     logoMark: "WZ",
     tagline: "Zakelijke ontwikkeling en leiderschap",
+    website: "https://waldacoaching.nl",
   },
   "mediation-bureau-noord": {
     id: "mediation-bureau-noord",
     name: "Mediation Bureau Noord",
     shortName: "MBN",
-    accent: "#6A8F7A",
-    accentSoft: "#EAF2ED",
-    ink: "#2F3B34",
+    accent: "#14878B",
+    accentSoft: "#EBF5F6",
+    ink: "#494949",
     paper: "#FBFCFA",
-    rule: "#CDD9D1",
+    rule: "#CDE3E4",
     logoMark: "MBN",
     tagline: "Conflictbemiddeling met rust en helderheid",
+    website: "https://mediationbureaunoord.nl",
   },
   "vertrouwenspersoon-noord": {
     id: "vertrouwenspersoon-noord",
     name: "Vertrouwenspersoon Noord",
     shortName: "VPN",
-    accent: "#7A7E94",
-    accentSoft: "#EEEFF4",
-    ink: "#303240",
-    paper: "#FBFAFC",
-    rule: "#D2D3DC",
+    accent: "#9B6B54",
+    accentSoft: "#F6EEE9",
+    ink: "#43352F",
+    paper: "#FCFAF8",
+    rule: "#E6D7CE",
     logoMark: "VPN",
     tagline: "Vertrouwelijke steun en integriteit",
+    website: "https://waldacoaching.nl",
   },
 };
 

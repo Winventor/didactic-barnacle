@@ -1,9 +1,17 @@
-import { useId, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   BOOK_CATEGORIES,
   BRAND_LIST,
   createEpubBlob,
   DEFAULT_EXTRAS,
+  defaultSectionTexts,
   normalizeEpubInput,
   OPTIONAL_SECTIONS,
   suggestedFilename,
@@ -74,7 +82,14 @@ export default function App() {
   );
   const [sectionTexts, setSectionTexts] = useState<
     Partial<Record<OptionalSectionId, string>>
-  >({});
+  >(() =>
+    defaultSectionTexts({
+      brandId: "walda-coaching",
+      title: "Mijn boek",
+      author: "",
+    }),
+  );
+  const touchedSectionsRef = useRef(new Set<OptionalSectionId>());
   const [coverImage, setCoverImage] = useState<CoverImageInput | null>(null);
   const [coverName, setCoverName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +99,23 @@ export default function App() {
   const brand = getBrand(handelsnaam);
   const resolvedCategory =
     category === "Overig" ? customCategory.trim() || "Overig" : category;
+
+  useEffect(() => {
+    const defaults = defaultSectionTexts({
+      brandId: handelsnaam,
+      title,
+      author,
+    });
+    setSectionTexts((previous) => {
+      const next = { ...defaults };
+      for (const id of Object.keys(defaults) as OptionalSectionId[]) {
+        if (touchedSectionsRef.current.has(id) && previous[id] != null) {
+          next[id] = previous[id]!;
+        }
+      }
+      return next;
+    });
+  }, [handelsnaam, title, author]);
 
   const extras = useMemo(
     () => ({
@@ -228,6 +260,28 @@ export default function App() {
     );
   };
 
+  const onHandelsnaamChange = (next: BrandId) => {
+    touchedSectionsRef.current = new Set();
+    setHandelsnaam(next);
+  };
+
+  const onSectionTextChange = (id: OptionalSectionId, value: string) => {
+    touchedSectionsRef.current.add(id);
+    setSectionTexts((current) => ({ ...current, [id]: value }));
+  };
+
+  const resetSectionText = (id: OptionalSectionId) => {
+    touchedSectionsRef.current.delete(id);
+    setSectionTexts((current) => ({
+      ...current,
+      [id]: defaultSectionTexts({
+        brandId: handelsnaam,
+        title,
+        author,
+      })[id],
+    }));
+  };
+
   const onGenerate = () => {
     setError(null);
     setDoneName(null);
@@ -316,7 +370,7 @@ export default function App() {
                     name="handelsnaam"
                     value={item.id}
                     checked={handelsnaam === item.id}
-                    onChange={() => setHandelsnaam(item.id)}
+                    onChange={() => onHandelsnaamChange(item.id)}
                   />
                   <span className="katern-brand-swatch" aria-hidden="true" />
                   <span>
@@ -460,8 +514,9 @@ export default function App() {
           <fieldset className="katern-format">
             <legend>Onderdelen die je wilt toevoegen</legend>
             <p className="katern-format-note">
-              Vink aan wat je nodig hebt. Lege teksten krijgen een korte
-              standaardtekst waar dat zinvol is (auteur/colofon).
+              Alle onderdelen staan standaard aan met voorbeeldtekst per
+              handelsnaam. Pas de tekst aan of herstel de standaard. De opdracht
+              noemt altijd de gekozen handelsnaam als opdrachtgever.
             </p>
             <div className="katern-options-grid">
               {OPTIONAL_SECTIONS.map((section) => {
@@ -480,17 +535,23 @@ export default function App() {
                       </span>
                     </label>
                     {checked ? (
-                      <textarea
-                        rows={3}
-                        value={sectionTexts[section.id] ?? ""}
-                        placeholder={section.placeholder}
-                        onChange={(e) =>
-                          setSectionTexts((current) => ({
-                            ...current,
-                            [section.id]: e.target.value,
-                          }))
-                        }
-                      />
+                      <>
+                        <textarea
+                          rows={5}
+                          value={sectionTexts[section.id] ?? ""}
+                          placeholder={section.placeholder}
+                          onChange={(e) =>
+                            onSectionTextChange(section.id, e.target.value)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="katern-linkish"
+                          onClick={() => resetSectionText(section.id)}
+                        >
+                          Herstel standaardtekst
+                        </button>
+                      </>
                     ) : null}
                   </div>
                 );

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { getBrand } from "../brands";
+import { BRANDS, getBrand } from "../brands";
 import {
   buildNav,
   createEpubBlob,
+  defaultSectionText,
   normalizeEpubInput,
   suggestedFilename,
 } from "../create-epub";
@@ -172,6 +173,46 @@ Einde.`,
     const normalized = normalizeEpubInput({ title: "  ", text: "x" });
     expect(normalized.title).toBe("Zonder titel");
     expect(normalized.extras.brandId).toBe("walda-coaching");
+  });
+
+  it("fills default front matter from the handelsnaam", async () => {
+    const blob = await createEpubBlob({
+      title: "Rust vinden",
+      author: "Walda",
+      text: "Hoofdstuktekst.",
+      extras: {
+        brandId: "walda-zakelijk",
+        enabledSections: ["dedication", "colophon"],
+        sectionTexts: {},
+      },
+    });
+    const zip = await JSZip.loadAsync(blob);
+    const dedication = await zip.file("EPUB/dedication.xhtml")!.async("string");
+    expect(dedication).toContain("in opdracht van Walda Zakelijk");
+    const colophon = await zip.file("EPUB/colophon.xhtml")!.async("string");
+    expect(colophon).toContain("Walda Zakelijk");
+    expect(colophon).toContain("Rust vinden");
+  });
+});
+
+describe("brand themes", () => {
+  it("uses site-derived and distinct accents", () => {
+    expect(BRANDS["walda-coaching"].accent).toBe("#4692E5");
+    expect(BRANDS["mediation-bureau-noord"].accent).toBe("#14878B");
+    expect(BRANDS["walda-zakelijk"].accent).toBe("#6E5A8C");
+    expect(BRANDS["vertrouwenspersoon-noord"].accent).toBe("#9B6B54");
+  });
+});
+
+describe("section defaults", () => {
+  it("names the handelsnaam in the opdracht", () => {
+    const text = defaultSectionText("dedication", {
+      brandId: "mediation-bureau-noord",
+      title: "Samen verder",
+      author: "Anna",
+    });
+    expect(text).toContain("Mediation Bureau Noord");
+    expect(text).toContain("in opdracht van");
   });
 });
 

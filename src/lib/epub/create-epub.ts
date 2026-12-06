@@ -21,6 +21,7 @@ import {
   type EpubChapter,
   type EpubFormat,
 } from "./parse-chapters";
+import { defaultSectionText } from "./section-defaults";
 import { buildStylesheet } from "./stylesheet";
 import { escapeXml, slugify } from "./xml";
 
@@ -88,15 +89,6 @@ function mergeExtras(partial?: Partial<EpubExtras>): EpubExtras {
   };
 }
 
-function defaultColophon(brandName: string, title: string, author: string): string {
-  return `Titel: ${title}
-Auteur: ${author}
-Uitgave: ${brandName}
-Vormgeving: Katern-sjabloon (vaste lay-out per handelsnaam)
-
-Deze uitgave is bedoeld voor persoonlijk of professioneel gebruik binnen de context van ${brandName}.`;
-}
-
 export function normalizeEpubInput(input: CreateEpubInput): {
   title: string;
   author: string;
@@ -154,11 +146,11 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
   const sectionText = (id: OptionalSectionId) => {
     const raw = (extras.sectionTexts[id] ?? "").trim();
     if (raw) return raw;
-    if (id === "colophon") return defaultColophon(brand.name, title, author);
-    if (id === "aboutAuthor") {
-      return `${author} werkt vanuit ${brand.name}. ${brand.tagline}.`;
-    }
-    return "";
+    return defaultSectionText(id, {
+      brandId: extras.brandId,
+      title,
+      author,
+    });
   };
 
   const frontSections = FRONT_SECTION_IDS.filter((id) => enabled.has(id)).map(
@@ -342,5 +334,9 @@ export {
   OPTIONAL_SECTIONS,
   DEFAULT_EXTRAS,
 } from "./options";
+export {
+  defaultSectionText,
+  defaultSectionTexts,
+} from "./section-defaults";
 // re-export buildNav for tests that import from create-epub historically
 export { buildNav } from "./front-matter";

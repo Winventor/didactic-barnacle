@@ -37,32 +37,32 @@ export const OPTIONAL_SECTIONS: OptionalSectionOption[] = [
   {
     id: "dedication",
     label: "Opdracht",
-    description: "Korte opdracht of dedicatie vooraan in het boek.",
-    placeholder: "Voor …",
+    description: "Opdracht gegeven door de handelsnaam (standaardtekst, aanpasbaar).",
+    placeholder: "Dit boek is tot stand gekomen in opdracht van …",
   },
   {
     id: "foreword",
     label: "Voorwoord",
     description: "Inleidende tekst vóór de hoofdstukken.",
-    placeholder: "In dit voorwoord …",
+    placeholder: "Voor je ligt …",
   },
   {
     id: "afterword",
     label: "Nawoord",
     description: "Afsluitende reflectie na de hoofdstukken.",
-    placeholder: "Tot slot …",
+    placeholder: "Je bent aan het einde gekomen …",
   },
   {
     id: "aboutAuthor",
     label: "Over de auteur",
     description: "Korte biografie of praktijkintroductie.",
-    placeholder: "Over de auteur …",
+    placeholder: "… schrijft en werkt vanuit …",
   },
   {
     id: "furtherReading",
     label: "Verder lezen / bronnen",
     description: "Aanbevolen literatuur, links of bronnen.",
-    placeholder: "- Bron 1\n- Bron 2",
+    placeholder: "- Website …\n- Gerelateerde thema’s …",
   },
   {
     id: "acknowledgements",
@@ -74,7 +74,7 @@ export const OPTIONAL_SECTIONS: OptionalSectionOption[] = [
     id: "colophon",
     label: "Colofon",
     description: "Uitgavegegevens, merk en eventuele disclaimer.",
-    placeholder: "Uitgegeven onder …",
+    placeholder: "Titel: …\nAuteur: …\nOpdrachtgever / handelsnaam: …",
   },
 ];
 
@@ -103,6 +103,6 @@ export const DEFAULT_EXTRAS: EpubExtras = {
   blurb: "",
   whatYouGet: "",
   coverImage: null,
-  enabledSections: ["aboutAuthor", "colophon"],
+  enabledSections: OPTIONAL_SECTIONS.map((section) => section.id),
   sectionTexts: {},
 };

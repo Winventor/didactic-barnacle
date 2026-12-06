@@ -294,6 +294,23 @@
   font: inherit;
 }
 
+.katern-linkish {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--k-moss, var(--k-ink-soft));
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+  padding: 0;
+}
+
+.katern-linkish:hover {
+  color: var(--k-ink);
+}
+
 .katern-format-option strong {
   display: block;
 }
