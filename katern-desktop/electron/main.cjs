@@ -3,6 +3,29 @@ const path = require("node:path");
 
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 
+function isAllowedExternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
+function isAppNavigation(url) {
+  if (DEV_SERVER_URL && url.startsWith(DEV_SERVER_URL)) return true;
+  if (url.startsWith("file:")) {
+    const allowed = path.join(__dirname, "..", "dist");
+    try {
+      const filePath = decodeURIComponent(new URL(url).pathname);
+      return filePath.startsWith(allowed);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1120,
@@ -19,8 +42,18 @@ function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url);
+    }
     return { action: "deny" };
+  });
+
+  win.webContents.on("will-navigate", (event, url) => {
+    if (isAppNavigation(url)) return;
+    event.preventDefault();
+    if (isAllowedExternalUrl(url)) {
+      shell.openExternal(url);
+    }
   });
 
   if (DEV_SERVER_URL) {
