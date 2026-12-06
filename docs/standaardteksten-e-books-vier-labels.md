@@ -18,6 +18,8 @@ Implementatie in code: `src/lib/epub/brands.ts`, `src/lib/epub/section-defaults.
 - Babette Walda bij naam in het dankwoord van alle vier labels.
 - VPN: LVV-gedragscode noemen als gevolgde code (geen registratie).
 - Regel over ernstige klachten (113/112) alleen bij boeken over somberheid, rouw en burn-out.
+- Burn-outzin Walda Zakelijk (huisarts/bedrijfsarts) akkoord.
+- ISBN, verder lezen en logo’s: ruimte in de software, primair leeg, invulbaar bij aanvang.
 
 ## Slogans
 

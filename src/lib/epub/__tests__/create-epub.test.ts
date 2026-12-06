@@ -204,6 +204,58 @@ Einde.`,
     const normalized = normalizeEpubInput({ title: "X", text: "y" });
     expect(normalized.author).toBe("Geert-Jan Walda");
   });
+
+  it("keeps ISBN empty by default and embeds it when provided", async () => {
+    const without = await createEpubBlob({
+      title: "Zonder ISBN",
+      text: "Tekst.",
+      extras: { enabledSections: ["colophon"], sectionTexts: {} },
+    });
+    const zipWithout = await JSZip.loadAsync(without);
+    const opfWithout = await zipWithout.file("EPUB/package.opf")!.async("string");
+    expect(opfWithout).not.toContain("urn:isbn:");
+
+    const withIsbn = await createEpubBlob({
+      title: "Met ISBN",
+      text: "Tekst.",
+      extras: {
+        isbn: "978-90-1234-567-8",
+        enabledSections: ["colophon"],
+        sectionTexts: {},
+      },
+    });
+    const zip = await JSZip.loadAsync(withIsbn);
+    const opf = await zip.file("EPUB/package.opf")!.async("string");
+    expect(opf).toContain("urn:isbn:9789012345678");
+    const colophon = await zip.file("EPUB/colophon.xhtml")!.async("string");
+    expect(colophon).toContain("ISBN 978-90-1234-567-8");
+  });
+
+  it("skips empty further-reading and embeds an uploaded logo", async () => {
+    const logoBytes = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>");
+    const blob = await createEpubBlob({
+      title: "Logo test",
+      text: "Tekst.",
+      extras: {
+        enabledSections: ["furtherReading", "foreword"],
+        sectionTexts: {
+          furtherReading: "",
+          foreword: "Een voorwoord.",
+        },
+        logoImage: {
+          bytes: logoBytes,
+          mimeType: "image/svg+xml",
+          extension: "svg",
+        },
+      },
+    });
+    const zip = await JSZip.loadAsync(blob);
+    expect(zip.file("EPUB/furtherReading.xhtml")).toBeNull();
+    expect(zip.file("EPUB/foreword.xhtml")).toBeTruthy();
+    expect(zip.file("EPUB/images/logo.svg")).toBeTruthy();
+    const opf = await zip.file("EPUB/package.opf")!.async("string");
+    expect(opf).toContain("images/logo.svg");
+  });
 });
 
 describe("brand themes", () => {
@@ -232,12 +284,28 @@ describe("section defaults", () => {
     expect(text).toContain("vakgenoten");
   });
 
+  it("keeps further reading empty by default", () => {
+    expect(
+      defaultSectionText("furtherReading", {
+        brandId: "walda-coaching",
+      }),
+    ).toBe("");
+  });
+
   it("mentions Babette Walda in the dankwoord", () => {
     const text = defaultSectionText("acknowledgements", {
       brandId: "vertrouwenspersoon-noord",
       author: "Geert-Jan Walda",
     });
     expect(text).toContain("Babette Walda");
+  });
+
+  it("uses the approved burn-out note for Walda Zakelijk", () => {
+    const text = defaultSectionText("afterword", {
+      brandId: "walda-zakelijk",
+      includeCrisisHelpline: true,
+    });
+    expect(text).toContain("huisarts of bedrijfsarts");
   });
 });
 

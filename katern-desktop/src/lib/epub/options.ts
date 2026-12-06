@@ -64,7 +64,8 @@ export const OPTIONAL_SECTIONS: OptionalSectionOption[] = [
   {
     id: "furtherReading",
     label: "Verder lezen / bronnen",
-    description: "Eigen site plus neutrale externe bronnen.",
+    description:
+      "Standaard leeg. Vul bij aanvang in, of herstel de labelsjabloon.",
     placeholder: "- Website …\n- Rijksoverheid.nl …",
   },
   {
@@ -85,6 +86,12 @@ export type CoverImageInput = {
   bytes: Uint8Array;
   mimeType: "image/jpeg" | "image/png" | "image/webp";
   extension: "jpg" | "png" | "webp";
+};
+
+export type LogoImageInput = {
+  bytes: Uint8Array;
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/svg+xml";
+  extension: "jpg" | "png" | "webp" | "svg";
 };
 
 /** Overridable label settings (remembered until changed). */
@@ -108,10 +115,14 @@ export type EpubExtras = {
   whatYouGet: string;
   /** Optional cover; otherwise a brand cover is generated */
   coverImage?: CoverImageInput | null;
+  /** Optional label logo; otherwise a generated SVG placeholder */
+  logoImage?: LogoImageInput | null;
   enabledSections: OptionalSectionId[];
   sectionTexts: Partial<Record<OptionalSectionId, string>>;
   /** Nawoord: 113/112 of huisarts/bedrijfsarts — alleen bij somberheid, rouw, burn-out */
   includeCrisisHelpline: boolean;
+  /** Optional ISBN; empty by default, fill at start when needed */
+  isbn: string;
   publicationId: string;
   version: string;
   year: string;
@@ -129,9 +140,11 @@ export const DEFAULT_EXTRAS: EpubExtras = {
   blurb: "",
   whatYouGet: "",
   coverImage: null,
+  logoImage: null,
   enabledSections: OPTIONAL_SECTIONS.map((section) => section.id),
   sectionTexts: {},
   includeCrisisHelpline: false,
+  isbn: "",
   publicationId: "",
   version: "",
   year: String(new Date().getFullYear()),
@@ -141,5 +154,12 @@ export const DEFAULT_EXTRAS: EpubExtras = {
   namesBook: "",
   extraThanks: "",
 };
+
+/** Categories that may include the crisis / burn-out helpline in the nawoord. */
+export const CRISIS_CATEGORIES = [
+  "Stress & burn-out",
+  "Rouw & verlies",
+  "Somberheid",
+] as const;
 
 export { DEFAULT_AUTHOR };

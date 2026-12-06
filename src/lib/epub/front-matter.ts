@@ -23,8 +23,8 @@ ${body}
 `;
 }
 
-function brandBar(): string {
-  return `  <div class="brand-bar"><img src="images/logo.svg" alt="Handelsnaam logo" /></div>`;
+function brandBar(logoHref = "images/logo.svg"): string {
+  return `  <div class="brand-bar"><img src="${escapeXml(logoHref)}" alt="Handelsnaam logo" /></div>`;
 }
 
 export function buildCoverPage(input: {
@@ -34,11 +34,13 @@ export function buildCoverPage(input: {
   category: string;
   hasCoverImage: boolean;
   coverHref?: string;
+  logoHref?: string;
 }): string {
+  const logo = input.logoHref || "images/logo.svg";
   const media = input.hasCoverImage
     ? `  <div class="cover-wrap"><img class="cover" src="${escapeXml(input.coverHref || "images/cover.jpg")}" alt="Omslag van ${escapeXml(input.title)}" /></div>`
     : `  <div class="cover-fallback">
-${brandBar()}
+${brandBar(logo)}
     <p class="eyebrow">${escapeXml(input.brand.name)}</p>
     <p class="category-pill">${escapeXml(input.category || "Algemeen")}</p>
     <h1 class="cover-title">${escapeXml(input.title)}</h1>
@@ -55,9 +57,11 @@ export function buildTitlePage(input: {
   brand: BrandTheme;
   category: string;
   subtitle?: string;
+  logoHref?: string;
 }): string {
   const subtitle = (input.subtitle ?? "").trim();
-  const body = `${brandBar()}
+  const logo = input.logoHref || "images/logo.svg";
+  const body = `${brandBar(logo)}
   <p class="eyebrow">${escapeXml(input.brand.name)}</p>
   <p class="category-pill">${escapeXml(input.category || "Algemeen")}</p>
   <div class="title-block">
@@ -76,6 +80,7 @@ export function buildAboutPage(input: {
   category: string;
   blurb: string;
   whatYouGet: string;
+  logoHref?: string;
 }): string {
   const blurb =
     input.blurb.trim() ||
@@ -93,7 +98,8 @@ export function buildAboutPage(input: {
     .map((line) => `    <li>${escapeXml(line)}</li>`)
     .join("\n");
 
-  const body = `${brandBar()}
+  const logo = input.logoHref || "images/logo.svg";
+  const body = `${brandBar(logo)}
   <p class="eyebrow">Vooraf</p>
   <h1>Is dit boek iets voor jou?</h1>
   <p class="category-pill">${escapeXml(input.category || "Algemeen")}</p>

@@ -13,6 +13,7 @@ export type SectionDefaultsContext = {
   year?: number | string;
   publicationId?: string;
   version?: string;
+  isbn?: string;
   includeCrisisHelpline?: boolean;
   brand?: BrandTheme;
   /** Optional: ", in het bijzonder …" fragments */
@@ -96,8 +97,13 @@ function colophonBase(
   const address = addressLine(b);
   const contact = contactLine(b);
   const pub = (ctx.publicationId ?? "").trim();
+  const isbn = (ctx.isbn ?? "").trim();
   const version = (ctx.version ?? "").trim();
-  const idLine = [pub ? `Publicatienummer ${pub}` : "", version]
+  const idLine = [
+    isbn ? `ISBN ${isbn}` : "",
+    pub ? `Publicatienummer ${pub}` : "",
+    version,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -180,10 +186,10 @@ function fillTemplate(template: string, ctx: SectionDefaultsContext): string {
 }
 
 /**
- * Editable default copy per section — decided 2026-12-06 (v0.2).
+ * Labelsjabloon per onderdeel (incl. verder lezen).
  * Opdracht = "Uitgegeven door [handelsnaam]"; dedicatie is vast voor alle labels.
  */
-export function defaultSectionText(
+export function sectionTemplateText(
   id: OptionalSectionId,
   ctx: SectionDefaultsContext,
 ): string {
@@ -208,6 +214,17 @@ export function defaultSectionText(
     default:
       return fillTemplate(COPY[ctx.brandId][id], ctx);
   }
+}
+
+/**
+ * Defaults at start: verder lezen blijft leeg tot de gebruiker invult of herstelt.
+ */
+export function defaultSectionText(
+  id: OptionalSectionId,
+  ctx: SectionDefaultsContext,
+): string {
+  if (id === "furtherReading") return "";
+  return sectionTemplateText(id, ctx);
 }
 
 export function defaultSectionTexts(

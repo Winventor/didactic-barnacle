@@ -19,6 +19,7 @@ import {
   DEFAULT_EXTRAS,
   type CoverImageInput,
   type EpubExtras,
+  type LogoImageInput,
   type OptionalSectionId,
 } from "./options";
 import {
@@ -29,6 +30,32 @@ import {
 import { defaultSectionText } from "./section-defaults";
 import { buildStylesheet } from "./stylesheet";
 import { escapeXml, slugify } from "./xml";
+
+function logoMedia(logo?: LogoImageInput | null): {
+  href: string;
+  mime: string;
+  bytes: Uint8Array | string;
+  isUpload: boolean;
+} {
+  if (logo?.bytes?.length) {
+    return {
+      href: `images/logo.${logo.extension}`,
+      mime: logo.mimeType,
+      bytes: logo.bytes,
+      isUpload: true,
+    };
+  }
+  return {
+    href: "images/logo.svg",
+    mime: "image/svg+xml",
+    bytes: "",
+    isUpload: false,
+  };
+}
+
+function normalizeIsbn(raw: string): string {
+  return raw.replace(/[^0-9Xx]/g, "").toUpperCase();
+}
 
 export type CreateEpubInput = {
   title: string;
@@ -152,6 +179,9 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
   const modified = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const bookId = `urn:uuid:${crypto.randomUUID()}`;
   const cover = coverMedia(extras.coverImage);
+  const logo = logoMedia(extras.logoImage);
+  const isbnRaw = (extras.isbn ?? "").trim();
+  const isbnCompact = normalizeIsbn(isbnRaw);
   const sectionCtx = {
     brandId: extras.brandId,
     brand,
@@ -160,6 +190,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
     year: extras.year,
     publicationId: extras.publicationId,
     version: extras.version,
+    isbn: isbnRaw,
     includeCrisisHelpline: extras.includeCrisisHelpline,
     namesColleagues: extras.namesColleagues,
     namesThinkers: extras.namesThinkers,
@@ -174,32 +205,36 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
     return defaultSectionText(id, sectionCtx);
   };
 
-  const frontSections = FRONT_SECTION_IDS.filter((id) => enabled.has(id)).map(
-    (id) => ({
+  const frontSections = FRONT_SECTION_IDS.filter((id) => enabled.has(id))
+    .map((id) => ({
       id,
       title: SECTION_TITLES[id],
       href: `${id}.xhtml`,
       text: sectionText(id),
       bodyClass: "frontmatter" as const,
-    }),
-  );
+    }))
+    .filter((section) => section.text.trim().length > 0);
 
-  const backSections = BACK_SECTION_IDS.filter((id) => enabled.has(id)).map(
-    (id) => ({
+  const backSections = BACK_SECTION_IDS.filter((id) => enabled.has(id))
+    .map((id) => ({
       id,
       title: SECTION_TITLES[id],
       href: `${id}.xhtml`,
       text: sectionText(id),
       bodyClass: "backmatter" as const,
-    }),
-  );
+    }))
+    .filter((section) => section.text.trim().length > 0);
 
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   zip.folder("META-INF")!.file("container.xml", buildContainer());
 
   const epub = zip.folder("EPUB")!;
   const images = epub.folder("images")!;
-  images.file("logo.svg", brandLogoSvg(brand));
+  if (logo.isUpload && logo.bytes instanceof Uint8Array) {
+    images.file(`logo.${extras.logoImage!.extension}`, logo.bytes);
+  } else {
+    images.file("logo.svg", brandLogoSvg(brand));
+  }
   if (cover.hasCoverImage && cover.bytes) {
     images.file(`cover.${extras.coverImage!.extension}`, cover.bytes);
   }
@@ -214,6 +249,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
       category: extras.category,
       hasCoverImage: cover.hasCoverImage,
       coverHref: cover.href,
+      logoHref: logo.href,
     }),
   );
   epub.file(
@@ -224,6 +260,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
       brand,
       category: extras.category,
       subtitle: extras.subtitle,
+      logoHref: logo.href,
     }),
   );
   epub.file(
@@ -234,6 +271,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
       category: extras.category,
       blurb: extras.blurb,
       whatYouGet: extras.whatYouGet,
+      logoHref: logo.href,
     }),
   );
 
@@ -278,7 +316,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
       (s) =>
         `    <item id="${s.id}" href="${s.href}" media-type="application/xhtml+xml" />`,
     ),
-    `    <item id="logo" href="images/logo.svg" media-type="image/svg+xml" />`,
+    `    <item id="logo" href="${logo.href}" media-type="${logo.mime}" />`,
   ];
 
   if (cover.hasCoverImage) {
@@ -304,10 +342,14 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
     ...backSections.map((s) => `    <itemref idref="${s.id}" />`),
   ].join("\n");
 
+  const isbnMeta = isbnCompact
+    ? `\n    <dc:identifier id="isbn">urn:isbn:${escapeXml(isbnCompact)}</dc:identifier>`
+    : "";
+
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="book-id" version="3.0" xml:lang="${escapeXml(language)}">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">${escapeXml(bookId)}</dc:identifier>
+    <dc:identifier id="book-id">${escapeXml(bookId)}</dc:identifier>${isbnMeta}
     <dc:title>${escapeXml(title)}</dc:title>
     <dc:creator>${escapeXml(author)}</dc:creator>
     <dc:language>${escapeXml(language)}</dc:language>
@@ -349,6 +391,7 @@ export type {
   BrandId,
   OptionalSectionId,
   CoverImageInput,
+  LogoImageInput,
 };
 export {
   BRAND_LIST,
@@ -360,12 +403,14 @@ export {
 } from "./brands";
 export {
   BOOK_CATEGORIES,
+  CRISIS_CATEGORIES,
   OPTIONAL_SECTIONS,
   DEFAULT_EXTRAS,
 } from "./options";
 export {
   defaultSectionText,
   defaultSectionTexts,
+  sectionTemplateText,
 } from "./section-defaults";
 // re-export buildNav for tests that import from create-epub historically
 export { buildNav } from "./front-matter";

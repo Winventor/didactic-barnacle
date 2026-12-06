@@ -11,6 +11,7 @@ import {
 import {
   BOOK_CATEGORIES,
   BRAND_LIST,
+  CRISIS_CATEGORIES,
   createEpubBlob,
   DEFAULT_AUTHOR,
   DEFAULT_EXTRAS,
@@ -18,11 +19,13 @@ import {
   mergeBrandSettings,
   normalizeEpubInput,
   OPTIONAL_SECTIONS,
+  sectionTemplateText,
   suggestPublicationId,
   suggestedFilename,
   type BrandId,
   type CoverImageInput,
   type EpubFormat,
+  type LogoImageInput,
   type OptionalSectionId,
 } from "./lib/epub/create-epub";
 import { getBrand } from "./lib/epub/brands";
@@ -63,6 +66,7 @@ export default function App() {
   const textId = useId();
   const fileId = useId();
   const coverId = useId();
+  const logoId = useId();
   const formatId = useId();
   const brandId = useId();
   const categoryId = useId();
@@ -70,6 +74,7 @@ export default function App() {
   const takeawaysId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const coverRef = useRef<HTMLInputElement>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const previewBodyRef = useRef<HTMLDivElement>(null);
 
@@ -85,9 +90,8 @@ export default function App() {
   const [blurb, setBlurb] = useState("");
   const [whatYouGet, setWhatYouGet] = useState("");
   const [includeCrisisHelpline, setIncludeCrisisHelpline] = useState(false);
-  const [publicationId, setPublicationId] = useState(() =>
-    suggestPublicationId(getBrand("walda-coaching")),
-  );
+  const [isbn, setIsbn] = useState("");
+  const [publicationId, setPublicationId] = useState("");
   const [version, setVersion] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [brandSettings, setBrandSettings] = useState<BrandSettingsOverride>({});
@@ -103,9 +107,11 @@ export default function App() {
       author: DEFAULT_AUTHOR,
     }),
   );
-  const touchedSectionsRef = useRef(new Set<OptionalSectionId>());
+  const touchedSectionsRef = useRef(new Set<OptionalSectionId>(["furtherReading"]));
   const [coverImage, setCoverImage] = useState<CoverImageInput | null>(null);
   const [coverName, setCoverName] = useState<string | null>(null);
+  const [logoImage, setLogoImage] = useState<LogoImageInput | null>(null);
+  const [logoName, setLogoName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doneName, setDoneName] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -124,6 +130,7 @@ export default function App() {
       year,
       publicationId,
       version,
+      isbn,
       includeCrisisHelpline,
     });
     setSectionTexts((previous) => {
@@ -142,6 +149,7 @@ export default function App() {
     year,
     publicationId,
     version,
+    isbn,
     includeCrisisHelpline,
     brandSettings,
   ]);
@@ -154,9 +162,11 @@ export default function App() {
       blurb,
       whatYouGet,
       coverImage,
+      logoImage,
       enabledSections,
       sectionTexts,
       includeCrisisHelpline,
+      isbn,
       publicationId,
       version,
       year,
@@ -173,9 +183,11 @@ export default function App() {
       blurb,
       whatYouGet,
       coverImage,
+      logoImage,
       enabledSections,
       sectionTexts,
       includeCrisisHelpline,
+      isbn,
       publicationId,
       version,
       year,
@@ -297,6 +309,39 @@ export default function App() {
     }
   };
 
+  const onLogo = async (file: File | null) => {
+    if (!file) return;
+    setError(null);
+    try {
+      const isSvg =
+        file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
+      if (!file.type.startsWith("image/") && !isSvg) {
+        setError("Kies een logo (SVG, PNG, JPG of WebP).");
+        return;
+      }
+      const buffer = new Uint8Array(await file.arrayBuffer());
+      const extension = isSvg
+        ? "svg"
+        : file.type.includes("png")
+          ? "png"
+          : file.type.includes("webp")
+            ? "webp"
+            : "jpg";
+      const mimeType =
+        extension === "svg"
+          ? "image/svg+xml"
+          : extension === "png"
+            ? "image/png"
+            : extension === "webp"
+              ? "image/webp"
+              : "image/jpeg";
+      setLogoImage({ bytes: buffer, mimeType, extension });
+      setLogoName(file.name);
+    } catch {
+      setError("Het logo kon niet worden gelezen.");
+    }
+  };
+
   const toggleSection = (id: OptionalSectionId) => {
     setEnabledSections((current) =>
       current.includes(id)
@@ -306,12 +351,20 @@ export default function App() {
   };
 
   const onHandelsnaamChange = (next: BrandId) => {
-    touchedSectionsRef.current = new Set();
+    touchedSectionsRef.current = new Set(["furtherReading"]);
     setHandelsnaam(next);
     setBrandSettings({});
-    setPublicationId(suggestPublicationId(getBrand(next)));
+    setLogoImage(null);
+    setLogoName(null);
     if (!author.trim() || author === DEFAULT_AUTHOR) {
       setAuthor(getBrand(next).defaultAuthor);
+    }
+  };
+
+  const onCategoryChange = (next: string) => {
+    setCategory(next);
+    if ((CRISIS_CATEGORIES as readonly string[]).includes(next)) {
+      setIncludeCrisisHelpline(true);
     }
   };
 
@@ -322,13 +375,20 @@ export default function App() {
 
   const resetSectionText = (id: OptionalSectionId) => {
     touchedSectionsRef.current.delete(id);
+    const template = sectionTemplateText(id, {
+      brandId: handelsnaam,
+      brand,
+      title,
+      author,
+      year,
+      publicationId,
+      version,
+      isbn,
+      includeCrisisHelpline,
+    });
     setSectionTexts((current) => ({
       ...current,
-      [id]: defaultSectionTexts({
-        brandId: handelsnaam,
-        title,
-        author,
-      })[id],
+      [id]: template,
     }));
   };
 
@@ -481,7 +541,7 @@ export default function App() {
               <select
                 id={categoryId}
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => onCategoryChange(e.target.value)}
               >
                 {BOOK_CATEGORIES.map((item) => (
                   <option key={item} value={item}>
@@ -556,11 +616,19 @@ export default function App() {
                 />
               </label>
               <label className="katern-field">
+                <span>ISBN</span>
+                <input
+                  value={isbn}
+                  onChange={(e) => setIsbn(e.target.value)}
+                  placeholder="Leeg laten tenzij bekend"
+                />
+              </label>
+              <label className="katern-field">
                 <span>Publicatienummer</span>
                 <input
                   value={publicationId}
                   onChange={(e) => setPublicationId(e.target.value)}
-                  placeholder="WC-EB-2026-001"
+                  placeholder="Optioneel, bijv. WC-EB-2026-001"
                 />
               </label>
               <label className="katern-field">
@@ -579,6 +647,17 @@ export default function App() {
                 />
               </label>
             </div>
+            <div className="katern-text-actions" style={{ marginTop: "0.5rem" }}>
+              <button
+                type="button"
+                className="katern-ghost"
+                onClick={() =>
+                  setPublicationId(suggestPublicationId(brand))
+                }
+              >
+                Publicatienummer voorstellen
+              </button>
+            </div>
             <label className="katern-format-option" style={{ marginTop: "0.75rem" }}>
               <input
                 type="checkbox"
@@ -588,12 +667,51 @@ export default function App() {
               <span>
                 <strong>Nawoord: hulpzin toevoegen</strong>
                 <small>
-                  Alleen bij somberheid, rouw of burn-out (113/112 of
-                  huisarts/bedrijfsarts bij Walda Zakelijk).
+                  Bij somberheid, rouw of burn-out (113/112; bij Walda Zakelijk
+                  huisarts/bedrijfsarts). Gaat automatisch aan bij die
+                  categorieën.
                 </small>
               </span>
             </label>
           </fieldset>
+
+          <div className="katern-field">
+            <span>Logo handelsnaam</span>
+            <div className="katern-text-actions">
+              <button
+                type="button"
+                className="katern-ghost"
+                onClick={() => logoRef.current?.click()}
+              >
+                {logoName ? "Ander logo…" : "Logo kiezen"}
+              </button>
+              {logoName ? (
+                <button
+                  type="button"
+                  className="katern-ghost"
+                  onClick={() => {
+                    setLogoImage(null);
+                    setLogoName(null);
+                  }}
+                >
+                  Logo wissen
+                </button>
+              ) : null}
+              <input
+                ref={logoRef}
+                id={logoId}
+                type="file"
+                accept="image/*,.svg"
+                className="katern-sr-only"
+                onChange={(e) => onLogo(e.target.files?.[0] ?? null)}
+              />
+            </div>
+            <p className="katern-format-note">
+              {logoName
+                ? `Gekozen: ${logoName}`
+                : "Primair leeg: zonder upload gebruikt Katern een eenvoudige merkkleur-placeholder tot het echte logo er is (WZ/VPN)."}
+            </p>
+          </div>
 
           <div className="katern-field">
             <span>Omslagafbeelding (voorkant)</span>
