@@ -17,6 +17,9 @@
 
 # production
 /build
+/katern-desktop/dist
+/katern-desktop/release
+/katern-desktop/node_modules
 
 # misc
 .DS_Store

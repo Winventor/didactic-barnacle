@@ -5,7 +5,11 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["src/legal/**/*.test.ts", "src/lib/walda/**/*.test.ts"],
+    include: [
+      "src/legal/**/*.test.ts",
+      "src/lib/walda/**/*.test.ts",
+      "src/lib/epub/**/*.test.ts",
+    ],
   },
   resolve: {
     alias: {
