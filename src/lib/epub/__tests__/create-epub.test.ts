@@ -188,31 +188,56 @@ Einde.`,
     });
     const zip = await JSZip.loadAsync(blob);
     const dedication = await zip.file("EPUB/dedication.xhtml")!.async("string");
-    expect(dedication).toContain("in opdracht van Walda Zakelijk");
+    expect(dedication).toContain("Uitgegeven door Walda Zakelijk");
+    expect(dedication).toContain("Voor wie vooruit wil");
+    expect(dedication).toContain("lerende mens");
     const colophon = await zip.file("EPUB/colophon.xhtml")!.async("string");
     expect(colophon).toContain("Walda Zakelijk");
     expect(colophon).toContain("Rust vinden");
+    expect(colophon).toContain("Tekst: Walda");
+    const titlePage = await zip.file("EPUB/title.xhtml")!.async("string");
+    expect(titlePage).toContain("Uitgegeven door Walda Zakelijk");
+    expect(titlePage).toContain("Voor wie vooruit wil");
+  });
+
+  it("defaults author to Geert-Jan Walda", () => {
+    const normalized = normalizeEpubInput({ title: "X", text: "y" });
+    expect(normalized.author).toBe("Geert-Jan Walda");
   });
 });
 
 describe("brand themes", () => {
-  it("uses site-derived and distinct accents", () => {
+  it("uses site-derived and distinct accents and slogans", () => {
     expect(BRANDS["walda-coaching"].accent).toBe("#4692E5");
+    expect(BRANDS["walda-coaching"].slogan).toBe("Voor wie verder wil");
     expect(BRANDS["mediation-bureau-noord"].accent).toBe("#14878B");
     expect(BRANDS["walda-zakelijk"].accent).toBe("#6E5A8C");
+    expect(BRANDS["walda-zakelijk"].website).toBe("https://waldazakelijk.nl");
     expect(BRANDS["vertrouwenspersoon-noord"].accent).toBe("#9B6B54");
+    expect(BRANDS["vertrouwenspersoon-noord"].website).toBe(
+      "https://vertrouwenspersoonnoord.nl",
+    );
   });
 });
 
 describe("section defaults", () => {
-  it("names the handelsnaam in the opdracht", () => {
+  it("names the handelsnaam in the opdracht and uses fixed dedicatie", () => {
     const text = defaultSectionText("dedication", {
       brandId: "mediation-bureau-noord",
       title: "Samen verder",
       author: "Anna",
     });
-    expect(text).toContain("Mediation Bureau Noord");
-    expect(text).toContain("in opdracht van");
+    expect(text).toContain("Uitgegeven door Mediation Bureau Noord");
+    expect(text).toContain("Voor wie er samen uit wil komen");
+    expect(text).toContain("vakgenoten");
+  });
+
+  it("mentions Babette Walda in the dankwoord", () => {
+    const text = defaultSectionText("acknowledgements", {
+      brandId: "vertrouwenspersoon-noord",
+      author: "Geert-Jan Walda",
+    });
+    expect(text).toContain("Babette Walda");
   });
 });
 

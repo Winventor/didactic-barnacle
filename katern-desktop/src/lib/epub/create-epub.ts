@@ -1,5 +1,10 @@
 import JSZip from "jszip";
-import { brandLogoSvg, getBrand, type BrandId } from "./brands";
+import {
+  brandLogoSvg,
+  DEFAULT_AUTHOR,
+  mergeBrandSettings,
+  type BrandId,
+} from "./brands";
 import {
   BACK_SECTION_IDS,
   FRONT_SECTION_IDS,
@@ -86,6 +91,10 @@ function mergeExtras(partial?: Partial<EpubExtras>): EpubExtras {
       ...DEFAULT_EXTRAS.sectionTexts,
       ...(partial?.sectionTexts ?? {}),
     },
+    brandSettings: {
+      ...DEFAULT_EXTRAS.brandSettings,
+      ...(partial?.brandSettings ?? {}),
+    },
   };
 }
 
@@ -98,11 +107,13 @@ export function normalizeEpubInput(input: CreateEpubInput): {
   extras: EpubExtras;
   brandId: BrandId;
 } {
+  const extras = mergeExtras(input.extras);
+  const brand = mergeBrandSettings(extras.brandId, extras.brandSettings);
   const title = input.title.trim() || "Zonder titel";
-  const author = (input.author ?? "").trim() || "Onbekende auteur";
+  const author =
+    (input.author ?? "").trim() || brand.defaultAuthor || DEFAULT_AUTHOR;
   const language = (input.language ?? "nl").trim() || "nl";
   const format: EpubFormat = input.format === "markdown" ? "markdown" : "plain";
-  const extras = mergeExtras(input.extras);
   const chapters = parseChapters(input.text, title, format);
   return {
     title,
@@ -136,21 +147,31 @@ function coverMedia(cover?: CoverImageInput | null): {
 export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
   const { title, author, language, chapters, extras } =
     normalizeEpubInput(input);
-  const brand = getBrand(extras.brandId);
+  const brand = mergeBrandSettings(extras.brandId, extras.brandSettings);
   const zip = new JSZip();
   const modified = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const bookId = `urn:uuid:${crypto.randomUUID()}`;
   const cover = coverMedia(extras.coverImage);
+  const sectionCtx = {
+    brandId: extras.brandId,
+    brand,
+    title,
+    author,
+    year: extras.year,
+    publicationId: extras.publicationId,
+    version: extras.version,
+    includeCrisisHelpline: extras.includeCrisisHelpline,
+    namesColleagues: extras.namesColleagues,
+    namesThinkers: extras.namesThinkers,
+    namesBook: extras.namesBook,
+    extraThanks: extras.extraThanks,
+  };
 
   const enabled = new Set(extras.enabledSections);
   const sectionText = (id: OptionalSectionId) => {
     const raw = (extras.sectionTexts[id] ?? "").trim();
     if (raw) return raw;
-    return defaultSectionText(id, {
-      brandId: extras.brandId,
-      title,
-      author,
-    });
+    return defaultSectionText(id, sectionCtx);
   };
 
   const frontSections = FRONT_SECTION_IDS.filter((id) => enabled.has(id)).map(
@@ -202,6 +223,7 @@ export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
       author,
       brand,
       category: extras.category,
+      subtitle: extras.subtitle,
     }),
   );
   epub.file(
@@ -328,7 +350,14 @@ export type {
   OptionalSectionId,
   CoverImageInput,
 };
-export { BRAND_LIST, getBrand } from "./brands";
+export {
+  BRAND_LIST,
+  DEFAULT_AUTHOR,
+  getBrand,
+  mergeBrandSettings,
+  suggestPublicationId,
+  SHARED_DEDICATION,
+} from "./brands";
 export {
   BOOK_CATEGORIES,
   OPTIONAL_SECTIONS,

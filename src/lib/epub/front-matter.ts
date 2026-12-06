@@ -43,7 +43,7 @@ ${brandBar()}
     <p class="category-pill">${escapeXml(input.category || "Algemeen")}</p>
     <h1 class="cover-title">${escapeXml(input.title)}</h1>
     <p class="cover-author">${escapeXml(input.author)}</p>
-    <p class="muted">${escapeXml(input.brand.tagline)}</p>
+    <p class="muted">${escapeXml(input.brand.slogan)}</p>
   </div>`;
 
   return shell("Omslag", "cover-page", media);
@@ -54,14 +54,18 @@ export function buildTitlePage(input: {
   author: string;
   brand: BrandTheme;
   category: string;
+  subtitle?: string;
 }): string {
+  const subtitle = (input.subtitle ?? "").trim();
   const body = `${brandBar()}
   <p class="eyebrow">${escapeXml(input.brand.name)}</p>
   <p class="category-pill">${escapeXml(input.category || "Algemeen")}</p>
   <div class="title-block">
     <h1>${escapeXml(input.title)}</h1>
-    <p>${escapeXml(input.author)}</p>
-    <p class="muted">${escapeXml(input.brand.tagline)}</p>
+${subtitle ? `    <p class="subtitle">${escapeXml(subtitle)}</p>\n` : ""}    <p>${escapeXml(input.author)}</p>
+    <p class="role-line">${escapeXml(input.brand.roleLine)}</p>
+    <p>Uitgegeven door ${escapeXml(input.brand.name)}</p>
+    <p class="muted"><em>${escapeXml(input.brand.slogan)}</em></p>
   </div>`;
   return shell(input.title, "title-page", body);
 }
@@ -211,7 +215,7 @@ ${back}
 }
 
 export const SECTION_TITLES: Record<OptionalSectionId, string> = {
-  dedication: "Opdracht",
+  dedication: "Opdracht en dedicatie",
   foreword: "Voorwoord",
   afterword: "Nawoord",
   aboutAuthor: "Over de auteur",

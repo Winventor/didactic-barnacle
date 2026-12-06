@@ -156,6 +156,17 @@ img {
 .title-block h1 {
   border-bottom-color: ${brand.accent};
 }
+.title-block .subtitle {
+  font-size: 1.05em;
+  font-style: italic;
+  color: #55606a;
+  margin: 0.2em 0 0.8em;
+}
+.title-block .role-line {
+  font-size: 0.92em;
+  color: #55606a;
+  margin: 0.15em 0 0.9em;
+}
 .about-grid h2 {
   font-size: 1.05em;
   margin-top: 1.3em;

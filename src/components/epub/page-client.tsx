@@ -12,10 +12,13 @@ import {
   BOOK_CATEGORIES,
   BRAND_LIST,
   createEpubBlob,
+  DEFAULT_AUTHOR,
   DEFAULT_EXTRAS,
   defaultSectionTexts,
+  mergeBrandSettings,
   normalizeEpubInput,
   OPTIONAL_SECTIONS,
+  suggestPublicationId,
   suggestedFilename,
   type BrandId,
   type CoverImageInput,
@@ -23,6 +26,7 @@ import {
   type OptionalSectionId,
 } from "@/lib/epub/create-epub";
 import { getBrand } from "@/lib/epub/brands";
+import type { BrandSettingsOverride } from "@/lib/epub/options";
 import { downloadFile } from "@/lib/export/export-utils";
 
 const SAMPLE_PLAIN = `# Eerste hoofdstuk
@@ -70,7 +74,8 @@ export function EpubPageClient() {
   const previewBodyRef = useRef<HTMLDivElement>(null);
 
   const [title, setTitle] = useState("Mijn boek");
-  const [author, setAuthor] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [author, setAuthor] = useState(DEFAULT_AUTHOR);
   const [language, setLanguage] = useState("nl");
   const [format, setFormat] = useState<EpubFormat>("plain");
   const [text, setText] = useState("");
@@ -79,6 +84,13 @@ export function EpubPageClient() {
   const [customCategory, setCustomCategory] = useState("");
   const [blurb, setBlurb] = useState("");
   const [whatYouGet, setWhatYouGet] = useState("");
+  const [includeCrisisHelpline, setIncludeCrisisHelpline] = useState(false);
+  const [publicationId, setPublicationId] = useState(() =>
+    suggestPublicationId(getBrand("walda-coaching")),
+  );
+  const [version, setVersion] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [brandSettings, setBrandSettings] = useState<BrandSettingsOverride>({});
   const [enabledSections, setEnabledSections] = useState<OptionalSectionId[]>(
     DEFAULT_EXTRAS.enabledSections,
   );
@@ -88,7 +100,7 @@ export function EpubPageClient() {
     defaultSectionTexts({
       brandId: "walda-coaching",
       title: "Mijn boek",
-      author: "",
+      author: DEFAULT_AUTHOR,
     }),
   );
   const touchedSectionsRef = useRef(new Set<OptionalSectionId>());
@@ -98,15 +110,21 @@ export function EpubPageClient() {
   const [doneName, setDoneName] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const brand = getBrand(handelsnaam);
+  const brand = mergeBrandSettings(handelsnaam, brandSettings);
   const resolvedCategory =
     category === "Overig" ? customCategory.trim() || "Overig" : category;
 
   useEffect(() => {
+    const resolvedBrand = mergeBrandSettings(handelsnaam, brandSettings);
     const defaults = defaultSectionTexts({
       brandId: handelsnaam,
+      brand: resolvedBrand,
       title,
       author,
+      year,
+      publicationId,
+      version,
+      includeCrisisHelpline,
     });
     setSectionTexts((previous) => {
       const next = { ...defaults };
@@ -117,26 +135,51 @@ export function EpubPageClient() {
       }
       return next;
     });
-  }, [handelsnaam, title, author]);
+  }, [
+    handelsnaam,
+    title,
+    author,
+    year,
+    publicationId,
+    version,
+    includeCrisisHelpline,
+    brandSettings,
+  ]);
 
   const extras = useMemo(
     () => ({
       brandId: handelsnaam,
       category: resolvedCategory,
+      subtitle,
       blurb,
       whatYouGet,
       coverImage,
       enabledSections,
       sectionTexts,
+      includeCrisisHelpline,
+      publicationId,
+      version,
+      year,
+      brandSettings,
+      namesColleagues: "",
+      namesThinkers: "",
+      namesBook: "",
+      extraThanks: "",
     }),
     [
       handelsnaam,
       resolvedCategory,
+      subtitle,
       blurb,
       whatYouGet,
       coverImage,
       enabledSections,
       sectionTexts,
+      includeCrisisHelpline,
+      publicationId,
+      version,
+      year,
+      brandSettings,
     ],
   );
 
@@ -265,6 +308,11 @@ export function EpubPageClient() {
   const onHandelsnaamChange = (next: BrandId) => {
     touchedSectionsRef.current = new Set();
     setHandelsnaam(next);
+    setBrandSettings({});
+    setPublicationId(suggestPublicationId(getBrand(next)));
+    if (!author.trim() || author === DEFAULT_AUTHOR) {
+      setAuthor(getBrand(next).defaultAuthor);
+    }
   };
 
   const onSectionTextChange = (id: OptionalSectionId, value: string) => {
@@ -394,13 +442,22 @@ export function EpubPageClient() {
                 required
               />
             </label>
+            <label className="katern-field" htmlFor={`${titleId}-sub`}>
+              <span>Ondertitel</span>
+              <input
+                id={`${titleId}-sub`}
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="Optioneel"
+              />
+            </label>
             <label className="katern-field" htmlFor={authorId}>
               <span>Auteur</span>
               <input
                 id={authorId}
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
-                placeholder="Optioneel"
+                placeholder={DEFAULT_AUTHOR}
               />
             </label>
             <label className="katern-field" htmlFor={languageId}>
@@ -447,11 +504,96 @@ export function EpubPageClient() {
               <div className="katern-field">
                 <span>Gekozen merk</span>
                 <p className="katern-format-note" style={{ marginTop: "0.75rem" }}>
-                  {brand.name} · {brand.tagline}
+                  {brand.name} · {brand.slogan}
                 </p>
+                <p className="katern-format-note">{brand.roleLine}</p>
               </div>
             )}
           </div>
+
+          <fieldset className="katern-format">
+            <legend>Labelinstellingen (tot volgende wijziging)</legend>
+            <p className="katern-format-note">
+              Contact en adres komen uit deze velden, niet hard in de
+              standaardteksten. Lege telefoon = nog invullen.
+            </p>
+            <div className="katern-meta">
+              <label className="katern-field">
+                <span>Website</span>
+                <input
+                  value={brandSettings.website ?? brand.website}
+                  onChange={(e) =>
+                    setBrandSettings((current) => ({
+                      ...current,
+                      website: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="katern-field">
+                <span>E-mail</span>
+                <input
+                  value={brandSettings.email ?? brand.email}
+                  onChange={(e) =>
+                    setBrandSettings((current) => ({
+                      ...current,
+                      email: e.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="katern-field">
+                <span>Telefoon</span>
+                <input
+                  value={brandSettings.phone ?? brand.phone}
+                  onChange={(e) =>
+                    setBrandSettings((current) => ({
+                      ...current,
+                      phone: e.target.value,
+                    }))
+                  }
+                  placeholder="Nog invullen"
+                />
+              </label>
+              <label className="katern-field">
+                <span>Publicatienummer</span>
+                <input
+                  value={publicationId}
+                  onChange={(e) => setPublicationId(e.target.value)}
+                  placeholder="WC-EB-2026-001"
+                />
+              </label>
+              <label className="katern-field">
+                <span>Jaar uitgave</span>
+                <input
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                />
+              </label>
+              <label className="katern-field">
+                <span>Versie</span>
+                <input
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  placeholder="Optioneel"
+                />
+              </label>
+            </div>
+            <label className="katern-format-option" style={{ marginTop: "0.75rem" }}>
+              <input
+                type="checkbox"
+                checked={includeCrisisHelpline}
+                onChange={(e) => setIncludeCrisisHelpline(e.target.checked)}
+              />
+              <span>
+                <strong>Nawoord: hulpzin toevoegen</strong>
+                <small>
+                  Alleen bij somberheid, rouw of burn-out (113/112 of
+                  huisarts/bedrijfsarts bij Walda Zakelijk).
+                </small>
+              </span>
+            </label>
+          </fieldset>
 
           <div className="katern-field">
             <span>Omslagafbeelding (voorkant)</span>
