@@ -1,50 +1,45 @@
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import {
+  BOOK_CATEGORIES,
+  BRAND_LIST,
   createEpubBlob,
+  DEFAULT_EXTRAS,
   normalizeEpubInput,
+  OPTIONAL_SECTIONS,
   suggestedFilename,
+  type BrandId,
+  type CoverImageInput,
   type EpubFormat,
+  type OptionalSectionId,
 } from "./lib/epub/create-epub";
+import { getBrand } from "./lib/epub/brands";
 import { downloadFile } from "./download";
 
-const SAMPLE_PLAIN = `# Een ochtend aan het water
+const SAMPLE_PLAIN = `# Eerste hoofdstuk
 
-De mist hing laag over het kanaal. Alleen de roeiriemen klonken, regelmatig en zacht.
+Een korte opening die de lezer meeneemt.
 
-Aan de overkant stond een wilg die al jaren dezelfde kant op leunde, alsof hij meeluisterde.
+# Tweede hoofdstuk
 
-# Later die dag
+Hier gaat het verhaal verder, op een nieuwe pagina.`;
 
-Tegen de middag brak de zon door. Het water werd spiegelglad, en de stad kwam weer dichterbij.`;
+const SAMPLE_MARKDOWN = `# Eerste hoofdstuk
 
-const SAMPLE_MARKDOWN = `# Een ochtend aan het water
+Welkom. Dit boek helpt je **stappen** zetten.
 
-De mist hing **laag** over het kanaal. Alleen de *roeiriemen* klonken, regelmatig en zacht.
+## Wat je leert
 
-## Wat er te zien was
+- Overzicht
+- Taal voor wat speelt
+- Concrete vervolgstappen
 
-- Een wilg aan de overkant
-- Een smalle jaagpadstrook
-- Een enkele fiets zonder bel
+# Tweede hoofdstuk
 
-> Alsof de stad even was vergeten.
+Op deze nieuwe pagina volgt het tweede deel.
 
-Later kwam er een briefje:
-
-\`\`\`
-Vertrek bij zonsopgang.
-Neem water mee.
-\`\`\`
-
-Meer over waterwegen: [Rijkswaterstaat](https://www.rijkswaterstaat.nl).
-
-# Later die dag
-
-Tegen de middag brak de zon door. Het water werd spiegelglad, en de stad kwam weer dichterbij.
-
-1. Koffie zetten
-2. Notities ordenen
-3. Verder varen
+1. Reflecteer
+2. Kies één actie
+3. Bespreek het indien nodig
 `;
 
 export default function App() {
@@ -53,8 +48,14 @@ export default function App() {
   const languageId = useId();
   const textId = useId();
   const fileId = useId();
+  const coverId = useId();
   const formatId = useId();
+  const brandId = useId();
+  const categoryId = useId();
+  const blurbId = useId();
+  const takeawaysId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const coverRef = useRef<HTMLInputElement>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const previewBodyRef = useRef<HTMLDivElement>(null);
 
@@ -63,33 +64,71 @@ export default function App() {
   const [language, setLanguage] = useState("nl");
   const [format, setFormat] = useState<EpubFormat>("plain");
   const [text, setText] = useState("");
+  const [handelsnaam, setHandelsnaam] = useState<BrandId>("walda-coaching");
+  const [category, setCategory] = useState<string>(BOOK_CATEGORIES[0]);
+  const [customCategory, setCustomCategory] = useState("");
+  const [blurb, setBlurb] = useState("");
+  const [whatYouGet, setWhatYouGet] = useState("");
+  const [enabledSections, setEnabledSections] = useState<OptionalSectionId[]>(
+    DEFAULT_EXTRAS.enabledSections,
+  );
+  const [sectionTexts, setSectionTexts] = useState<
+    Partial<Record<OptionalSectionId, string>>
+  >({});
+  const [coverImage, setCoverImage] = useState<CoverImageInput | null>(null);
+  const [coverName, setCoverName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doneName, setDoneName] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const preview = normalizeEpubInput({ title, author, language, text, format });
+  const brand = getBrand(handelsnaam);
+  const resolvedCategory =
+    category === "Overig" ? customCategory.trim() || "Overig" : category;
+
+  const extras = useMemo(
+    () => ({
+      brandId: handelsnaam,
+      category: resolvedCategory,
+      blurb,
+      whatYouGet,
+      coverImage,
+      enabledSections,
+      sectionTexts,
+    }),
+    [
+      handelsnaam,
+      resolvedCategory,
+      blurb,
+      whatYouGet,
+      coverImage,
+      enabledSections,
+      sectionTexts,
+    ],
+  );
+
+  const preview = normalizeEpubInput({
+    title,
+    author,
+    language,
+    text,
+    format,
+    extras,
+  });
   const canGenerate = text.trim().length > 0 && !pending;
 
   const markdownPreview = useMemo(() => {
     if (format !== "markdown" || !text.trim()) return "";
-    return normalizeEpubInput({
-      title,
-      author,
-      language,
-      text,
-      format,
-    }).chapters
+    return preview.chapters
       .map(
         (chapter) =>
           `<h1 id="${escapePreview(chapter.id)}-title">${escapePreview(chapter.title)}</h1>\n${chapter.bodyXhtml}`,
       )
       .join("\n");
-  }, [format, text, title, author, language]);
+  }, [format, text, preview.chapters]);
 
   const jumpToSourceHeading = (headingTitle: string, level?: 1 | 2 | 3) => {
     const area = textAreaRef.current;
     if (!area) return;
-
     const levels = level ? [level] : ([1, 2, 3] as const);
     let index = -1;
     let marker = "";
@@ -99,12 +138,9 @@ export default function App() {
       if (index >= 0) break;
     }
     if (index < 0) return;
-
     area.focus();
     area.setSelectionRange(index, index + marker.length);
-
-    const before = text.slice(0, index);
-    const lineNumber = before.split("\n").length - 1;
+    const lineNumber = text.slice(0, index).split("\n").length - 1;
     const styles = window.getComputedStyle(area);
     const lineHeight = Number.parseFloat(styles.lineHeight) || 22;
     const paddingTop = Number.parseFloat(styles.paddingTop) || 0;
@@ -117,7 +153,6 @@ export default function App() {
     if (!root) return;
     const target = root.querySelector<HTMLElement>(`#${CSS.escape(anchorId)}`);
     if (!target) return;
-
     const panel = root.closest(".katern-md-preview");
     if (panel instanceof HTMLElement) {
       const panelRect = panel.getBoundingClientRect();
@@ -126,27 +161,16 @@ export default function App() {
         top: panel.scrollTop + (targetRect.top - panelRect.top) - 16,
         behavior: "smooth",
       });
-      return;
     }
-
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const jumpToRelevantText = (
     chapterTitle: string,
     options?: { sectionTitle?: string; previewAnchorId?: string },
   ) => {
-    if (options?.sectionTitle) {
-      jumpToSourceHeading(options.sectionTitle, 2);
-    } else {
-      jumpToSourceHeading(chapterTitle, 1);
-    }
-    if (options?.previewAnchorId) {
-      jumpToPreviewAnchor(options.previewAnchorId);
-    } else if (format === "markdown") {
-      const chapter = preview.chapters.find((item) => item.title === chapterTitle);
-      if (chapter) jumpToPreviewAnchor(`${chapter.id}-title`);
-    }
+    if (options?.sectionTitle) jumpToSourceHeading(options.sectionTitle, 2);
+    else jumpToSourceHeading(chapterTitle, 1);
+    if (options?.previewAnchorId) jumpToPreviewAnchor(options.previewAnchorId);
   };
 
   const onFile = async (file: File | null) => {
@@ -165,10 +189,43 @@ export default function App() {
         if (base) setTitle(base);
       }
     } catch {
-      setError(
-        "Dit bestand kon niet worden gelezen. Probeer een .txt- of .md-bestand.",
-      );
+      setError("Dit bestand kon niet worden gelezen.");
     }
+  };
+
+  const onCover = async (file: File | null) => {
+    if (!file) return;
+    setError(null);
+    try {
+      if (!file.type.startsWith("image/")) {
+        setError("Kies een afbeelding (JPG, PNG of WebP) als omslag.");
+        return;
+      }
+      const buffer = new Uint8Array(await file.arrayBuffer());
+      const extension = file.type.includes("png")
+        ? "png"
+        : file.type.includes("webp")
+          ? "webp"
+          : "jpg";
+      const mimeType =
+        extension === "png"
+          ? "image/png"
+          : extension === "webp"
+            ? "image/webp"
+            : "image/jpeg";
+      setCoverImage({ bytes: buffer, mimeType, extension });
+      setCoverName(file.name);
+    } catch {
+      setError("De omslagafbeelding kon niet worden gelezen.");
+    }
+  };
+
+  const toggleSection = (id: OptionalSectionId) => {
+    setEnabledSections((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
   };
 
   const onGenerate = () => {
@@ -177,7 +234,7 @@ export default function App() {
     startTransition(async () => {
       try {
         if (!text.trim()) {
-          setError("Plak of typ eerst wat tekst.");
+          setError("Plak of typ eerst de boektekst.");
           return;
         }
         const blob = await createEpubBlob({
@@ -186,44 +243,48 @@ export default function App() {
           language,
           text,
           format,
+          extras,
         });
         const filename = suggestedFilename(title);
         downloadFile(blob, filename, "application/epub+zip");
         setDoneName(filename);
       } catch {
-        setError(
-          "Er ging iets mis bij het maken van de EPUB. Probeer het opnieuw.",
-        );
+        setError("Er ging iets mis bij het maken van de EPUB.");
       }
     });
   };
 
-  const loadSample = () => {
-    if (format === "markdown") {
-      setText(SAMPLE_MARKDOWN);
-    } else {
-      setText(SAMPLE_PLAIN);
-    }
-    setTitle("Een ochtend aan het water");
-    setAuthor("Voorbeeld");
-    setError(null);
-    setDoneName(null);
-  };
-
   return (
-    <div className="katern-root">
+    <div className="katern-root" style={{ ["--k-moss" as string]: brand.accent, ["--k-moss-deep" as string]: brand.ink }}>
       <div className="katern-atmosphere" aria-hidden="true" />
 
       <header className="katern-header">
         <p className="katern-brand">Katern</p>
-        <h1 className="katern-headline">Tekst wordt een EPUB</h1>
+        <h1 className="katern-headline">Vaste lay-out, per handelsnaam</h1>
         <p className="katern-lead">
-          Plak platte tekst of Markdown, geef een titel, en download een
-          leesbaar e-boek voor je e-reader.
+          Kies merk, omslag, categorie en onderdelen. Elk boek krijgt dezelfde
+          structuur; alleen de merkkleur en het logo wisselen subtiel.
         </p>
       </header>
 
       <main className="katern-main">
+        <aside className="katern-layout-guide" aria-label="Lay-outvoorstel">
+          <p className="katern-toc-label">Vaste volgorde in elke EPUB</p>
+          <ol>
+            <li>Omslag (afbeelding of merkcover)</li>
+            <li>Titelpagina met logo + categorie</li>
+            <li>Over dit boek (voor wie / wat je krijgt)</li>
+            <li>Gekozen voorwerk (opdracht, voorwoord, …)</li>
+            <li>Inhoudsopgave (klikbaar)</li>
+            <li>Hoofdstukken — elk op een nieuwe pagina</li>
+            <li>Gekozen nawerk (nawoord, auteur, bronnen, colofon, …)</li>
+          </ol>
+          <p className="katern-format-note">
+            Tip: houd de merkkleur rustig in accenten (streep onder titel,
+            links, categorie). De leestekst blijft donker op licht papier.
+          </p>
+        </aside>
+
         <form
           className="katern-form"
           onSubmit={(event) => {
@@ -231,6 +292,42 @@ export default function App() {
             onGenerate();
           }}
         >
+          <fieldset className="katern-format">
+            <legend>Handelsnaam</legend>
+            <div className="katern-brand-grid" role="radiogroup" aria-labelledby={brandId}>
+              <span id={brandId} className="katern-sr-only">
+                Handelsnaam
+              </span>
+              {BRAND_LIST.map((item) => (
+                <label
+                  key={item.id}
+                  className={
+                    handelsnaam === item.id
+                      ? "katern-brand-card is-active"
+                      : "katern-brand-card"
+                  }
+                  style={{
+                    ["--brand-accent" as string]: item.accent,
+                    ["--brand-soft" as string]: item.accentSoft,
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="handelsnaam"
+                    value={item.id}
+                    checked={handelsnaam === item.id}
+                    onChange={() => setHandelsnaam(item.id)}
+                  />
+                  <span className="katern-brand-swatch" aria-hidden="true" />
+                  <span>
+                    <strong>{item.name}</strong>
+                    <small>{item.tagline}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="katern-meta">
             <label className="katern-field" htmlFor={titleId}>
               <span>Titel</span>
@@ -238,12 +335,9 @@ export default function App() {
                 id={titleId}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Titel van je boek"
-                autoComplete="off"
                 required
               />
             </label>
-
             <label className="katern-field" htmlFor={authorId}>
               <span>Auteur</span>
               <input
@@ -251,10 +345,8 @@ export default function App() {
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="Optioneel"
-                autoComplete="name"
               />
             </label>
-
             <label className="katern-field" htmlFor={languageId}>
               <span>Taal</span>
               <select
@@ -270,6 +362,142 @@ export default function App() {
             </label>
           </div>
 
+          <div className="katern-meta">
+            <label className="katern-field" htmlFor={categoryId}>
+              <span>Categorie</span>
+              <select
+                id={categoryId}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {BOOK_CATEGORIES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {category === "Overig" ? (
+              <label className="katern-field" htmlFor={`${categoryId}-custom`}>
+                <span>Eigen categorie</span>
+                <input
+                  id={`${categoryId}-custom`}
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  placeholder="Bijv. Teamdynamiek"
+                />
+              </label>
+            ) : (
+              <div className="katern-field">
+                <span>Gekozen merk</span>
+                <p className="katern-format-note" style={{ marginTop: "0.75rem" }}>
+                  {brand.name} · {brand.tagline}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="katern-field">
+            <span>Omslagafbeelding (voorkant)</span>
+            <div className="katern-text-actions">
+              <button
+                type="button"
+                className="katern-ghost"
+                onClick={() => coverRef.current?.click()}
+              >
+                {coverName ? "Andere omslag…" : "Omslag kiezen"}
+              </button>
+              {coverName ? (
+                <button
+                  type="button"
+                  className="katern-ghost"
+                  onClick={() => {
+                    setCoverImage(null);
+                    setCoverName(null);
+                  }}
+                >
+                  Omslag wissen
+                </button>
+              ) : null}
+              <input
+                ref={coverRef}
+                id={coverId}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="katern-sr-only"
+                onChange={(e) => onCover(e.target.files?.[0] ?? null)}
+              />
+            </div>
+            <p className="katern-format-note">
+              {coverName
+                ? `Gekozen: ${coverName}`
+                : "Geen afbeelding? Dan maakt Katern een rustige merkcover met logo en titel."}
+            </p>
+          </div>
+
+          <label className="katern-field" htmlFor={blurbId}>
+            <span>Waarom dit boek / voor wie</span>
+            <textarea
+              id={blurbId}
+              rows={3}
+              value={blurb}
+              onChange={(e) => setBlurb(e.target.value)}
+              placeholder="In één korte alinea: voor wie is dit boek, en welk probleem of verlangen raakt het?"
+            />
+          </label>
+
+          <label className="katern-field" htmlFor={takeawaysId}>
+            <span>Wat de lezer krijgt</span>
+            <textarea
+              id={takeawaysId}
+              rows={4}
+              value={whatYouGet}
+              onChange={(e) => setWhatYouGet(e.target.value)}
+              placeholder={"- Inzicht in …\n- Taal voor …\n- Concrete stappen om …"}
+            />
+          </label>
+
+          <fieldset className="katern-format">
+            <legend>Onderdelen die je wilt toevoegen</legend>
+            <p className="katern-format-note">
+              Vink aan wat je nodig hebt. Lege teksten krijgen een korte
+              standaardtekst waar dat zinvol is (auteur/colofon).
+            </p>
+            <div className="katern-options-grid">
+              {OPTIONAL_SECTIONS.map((section) => {
+                const checked = enabledSections.includes(section.id);
+                return (
+                  <div key={section.id} className="katern-option-block">
+                    <label className="katern-format-option">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSection(section.id)}
+                      />
+                      <span>
+                        <strong>{section.label}</strong>
+                        <small>{section.description}</small>
+                      </span>
+                    </label>
+                    {checked ? (
+                      <textarea
+                        rows={3}
+                        value={sectionTexts[section.id] ?? ""}
+                        placeholder={section.placeholder}
+                        onChange={(e) =>
+                          setSectionTexts((current) => ({
+                            ...current,
+                            [section.id]: e.target.value,
+                          }))
+                        }
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+
           <fieldset className="katern-format">
             <legend>Invoer</legend>
             <div
@@ -284,12 +512,8 @@ export default function App() {
                 <input
                   type="radio"
                   name="katern-format"
-                  value="plain"
                   checked={format === "plain"}
-                  onChange={() => {
-                    setFormat("plain");
-                    setDoneName(null);
-                  }}
+                  onChange={() => setFormat("plain")}
                 />
                 <span>Platte tekst</span>
               </label>
@@ -297,73 +521,39 @@ export default function App() {
                 <input
                   type="radio"
                   name="katern-format"
-                  value="markdown"
                   checked={format === "markdown"}
-                  onChange={() => {
-                    setFormat("markdown");
-                    setDoneName(null);
-                  }}
+                  onChange={() => setFormat("markdown")}
                 />
                 <span>Markdown</span>
               </label>
             </div>
-            <p className="katern-format-note">
-              {format === "markdown"
-                ? "Koppen, lijsten, vet/cursief, citaten, code en links gaan mee in de EPUB-lay-out."
-                : "Tekst zonder opmaak. Gebruik # voor hoofdstukken."}
-            </p>
           </fieldset>
 
           {text.trim() && preview.chapters.length > 0 ? (
             <nav className="katern-toc" aria-label="Inhoudsopgave">
               <div className="katern-toc-head">
-                <p className="katern-toc-label">Inhoudsopgave</p>
+                <p className="katern-toc-label">Hoofdstukken</p>
                 <p className="katern-toc-note">
-                  Klik op een item om naar de betreffende tekst te springen. In
-                  de EPUB staat deze inhoudsopgave vooraan met dezelfde links.
+                  Elk hoofdstuk start in de EPUB op een nieuwe pagina. Klik om
+                  naar de betreffende tekst te springen.
                 </p>
               </div>
               <ol className="katern-toc-list">
-                {preview.chapters.map((chapter) => {
-                  const subSections = chapter.sections.filter(
-                    (section) => section.level === 2,
-                  );
-                  return (
-                    <li key={chapter.id}>
-                      <a
-                        href={`#${chapter.id}-title`}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          jumpToRelevantText(chapter.title, {
-                            previewAnchorId: `${chapter.id}-title`,
-                          });
-                        }}
-                      >
-                        {chapter.title}
-                      </a>
-                      {subSections.length > 0 ? (
-                        <ol>
-                          {subSections.map((section) => (
-                            <li key={section.id}>
-                              <a
-                                href={`#${section.id}`}
-                                onClick={(event) => {
-                                  event.preventDefault();
-                                  jumpToRelevantText(chapter.title, {
-                                    sectionTitle: section.title,
-                                    previewAnchorId: section.id,
-                                  });
-                                }}
-                              >
-                                {section.title}
-                              </a>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : null}
-                    </li>
-                  );
-                })}
+                {preview.chapters.map((chapter) => (
+                  <li key={chapter.id}>
+                    <a
+                      href={`#${chapter.id}-title`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        jumpToRelevantText(chapter.title, {
+                          previewAnchorId: `${chapter.id}-title`,
+                        });
+                      }}
+                    >
+                      {chapter.title}
+                    </a>
+                  </li>
+                ))}
               </ol>
             </nav>
           ) : null}
@@ -377,7 +567,19 @@ export default function App() {
                 <button
                   type="button"
                   className="katern-ghost"
-                  onClick={loadSample}
+                  onClick={() => {
+                    setText(format === "markdown" ? SAMPLE_MARKDOWN : SAMPLE_PLAIN);
+                    setTitle("Voorbeeldboek");
+                    setAuthor(brand.name);
+                    setBlurb(
+                      `Dit voorbeeldboek hoort bij ${brand.name}: kort, helder en praktisch.`,
+                    );
+                    setWhatYouGet(
+                      "- Snel overzicht\n- Een vaste structuur\n- Iets om morgen toe te passen",
+                    );
+                    setError(null);
+                    setDoneName(null);
+                  }}
                 >
                   Voorbeeld laden
                 </button>
@@ -416,13 +618,12 @@ export default function App() {
                 }}
                 placeholder={
                   format === "markdown"
-                    ? "Plak hier Markdown…\n\n# Hoofdstuk\n## Paragraaf\n**vet**, *cursief*, lijsten, links…"
-                    : "Plak hier je tekst…\n\nTip: begin een nieuw hoofdstuk met # Titel"
+                    ? "# Hoofdstuk\n\nTekst…\n\n# Volgend hoofdstuk"
+                    : "# Hoofdstuk\n\nTekst…"
                 }
                 rows={16}
                 spellCheck={format === "plain"}
               />
-
               {format === "markdown" ? (
                 <div className="katern-md-preview" aria-live="polite">
                   <p className="katern-md-preview-label">Voorbeeld lay-out</p>
@@ -440,34 +641,15 @@ export default function App() {
                 </div>
               ) : null}
             </div>
-
-            <p className="katern-hint">
-              {format === "markdown" ? (
-                <>
-                  Een <code>#</code>-regel start een nieuw hoofdstuk.{" "}
-                  <code>##</code> en verdere Markdown-opmaak blijven in het
-                  hoofdstuk zichtbaar.
-                </>
-              ) : (
-                <>
-                  Gebruik <code># Hoofdstuk</code> voor een nieuwe sectie. Lege
-                  regels worden alinea&apos;s.
-                </>
-              )}
-            </p>
           </div>
 
           <div className="katern-footer">
             <p className="katern-preview" aria-live="polite">
               {text.trim()
-                ? `${preview.chapters.length} hoofdstuk${preview.chapters.length === 1 ? "" : "ken"} · ${format === "markdown" ? "Markdown" : "platte tekst"} · klaar om te downloaden`
+                ? `${preview.chapters.length} hoofdstuk${preview.chapters.length === 1 ? "" : "ken"} · ${brand.name} · ${resolvedCategory}`
                 : "Nog geen tekst"}
             </p>
-            <button
-              type="submit"
-              className="katern-cta"
-              disabled={!canGenerate}
-            >
+            <button type="submit" className="katern-cta" disabled={!canGenerate}>
               {pending ? "Bezig…" : "Download EPUB"}
             </button>
           </div>

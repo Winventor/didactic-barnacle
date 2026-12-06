@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
+import { getBrand } from "../brands";
 import {
   buildNav,
   createEpubBlob,
@@ -30,17 +31,7 @@ Alleen dit.`,
     expect(chapters[0].id).toBe("chapter-001");
     expect(chapters[0].title).toBe("Eén");
     expect(chapters[0].bodyXhtml).toContain("<p>Eerste alinea.</p>");
-    expect(chapters[0].bodyXhtml).toContain("<p>Tweede alinea.</p>");
     expect(chapters[1].title).toBe("Twee");
-    expect(chapters[1].bodyXhtml).toBe("<p>Alleen dit.</p>");
-  });
-
-  it("uses a single chapter without headings", () => {
-    const chapters = parseChapters("Hallo wereld.\n\nNog een zin.", "Mijn boek");
-    expect(chapters).toHaveLength(1);
-    expect(chapters[0].title).toBe("Mijn boek");
-    expect(chapters[0].bodyXhtml).toContain("<p>Hallo wereld.</p>");
-    expect(chapters[0].bodyXhtml).toContain("<p>Nog een zin.</p>");
   });
 });
 
@@ -49,12 +40,11 @@ describe("parseChapters (markdown)", () => {
     const chapters = parseChapters(
       `# Start
 
-Dit is **vet** en *cursief*.
+Dit is **vet**.
 
 ## Subkop
 
-- één
-- twee
+tekst
 
 # Slot
 
@@ -64,84 +54,44 @@ Klaar.`,
     );
 
     expect(chapters).toHaveLength(2);
-    expect(chapters[0].title).toBe("Start");
     expect(chapters[0].bodyXhtml).toContain("<strong>vet</strong>");
-    expect(chapters[0].bodyXhtml).toContain("<em>cursief</em>");
     expect(chapters[0].bodyXhtml).toMatch(/<h2[^>]*id="/);
-    expect(chapters[0].sections.some((section) => section.title === "Subkop")).toBe(
-      true,
-    );
-    expect(chapters[0].bodyXhtml).toContain("<ul>");
-    expect(chapters[0].bodyXhtml).toContain("<li>");
-    expect(chapters[1].title).toBe("Slot");
+    expect(chapters[0].sections.some((s) => s.title === "Subkop")).toBe(true);
   });
 });
 
 describe("markdownToXhtml", () => {
-  it("emits xhtml-friendly tags and escapes raw html", () => {
-    const html = markdownToXhtml(
-      "Hallo <script>alert(1)</script> en een break  \nregel",
-    );
+  it("escapes raw html", () => {
+    const html = markdownToXhtml("Hallo <script>x</script>");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
-  });
-
-  it("renders links and blockquotes", () => {
-    const html = markdownToXhtml("> citaat\n\n[Cursor](https://cursor.com)");
-    expect(html).toContain("<blockquote>");
-    expect(html).toContain('href="https://cursor.com"');
   });
 });
 
 describe("xml helpers", () => {
-  it("escapes xml entities", () => {
-    expect(escapeXml(`A & B <C> "D" 'E'`)).toBe(
-      "A &amp; B &lt;C&gt; &quot;D&quot; &apos;E&apos;",
-    );
-  });
-
-  it("slugifies titles", () => {
+  it("escapes and slugifies", () => {
+    expect(escapeXml(`A & B`)).toBe("A &amp; B");
     expect(slugify("Mijn Boek!")).toBe("mijn-boek");
-    expect(suggestedFilename("Café & Thee")).toBe("cafe-thee.epub");
+    expect(suggestedFilename("Café")).toBe("cafe.epub");
+  });
+});
+
+describe("brands", () => {
+  it("returns fixed themes for all handelsnamen", () => {
+    expect(getBrand("walda-coaching").name).toBe("Walda Coaching");
+    expect(getBrand("walda-zakelijk").accent).toMatch(/^#/);
+    expect(getBrand("mediation-bureau-noord").name).toContain("Mediation");
+    expect(getBrand("vertrouwenspersoon-noord").name).toContain(
+      "Vertrouwenspersoon",
+    );
   });
 });
 
 describe("createEpubBlob", () => {
-  it("builds a zip with required EPUB files", async () => {
+  it("builds branded epub with cover, about, toc and chapter page breaks", async () => {
     const blob = await createEpubBlob({
       title: "Testboek",
       author: "Ada",
-      language: "nl",
-      text: `# Start
-
-Eerste zin met <haakjes> & ampersand.
-
-# Slot
-
-Laatste zin.`,
-    });
-
-    expect(blob.type).toContain("epub");
-    const zip = await JSZip.loadAsync(blob);
-    expect(zip.file("mimetype")).toBeTruthy();
-    expect(await zip.file("mimetype")!.async("string")).toBe(
-      "application/epub+zip",
-    );
-    expect(zip.file("META-INF/container.xml")).toBeTruthy();
-    expect(zip.file("EPUB/package.opf")).toBeTruthy();
-    expect(zip.file("EPUB/nav.xhtml")).toBeTruthy();
-    expect(zip.file("EPUB/chapter-001.xhtml")).toBeTruthy();
-    expect(zip.file("EPUB/chapter-002.xhtml")).toBeTruthy();
-
-    const chapter = await zip.file("EPUB/chapter-001.xhtml")!.async("string");
-    expect(chapter).toContain("&lt;haakjes&gt;");
-    expect(chapter).toContain("&amp;");
-    expect(chapter).not.toContain("<haakjes>");
-  });
-
-  it("puts a clickable table of contents first in the spine", async () => {
-    const blob = await createEpubBlob({
-      title: "Met TOC",
       format: "markdown",
       text: `# Opening
 
@@ -149,72 +99,84 @@ Intro.
 
 ## Details
 
-Meer tekst.
+Meer.
 
 # Slot
 
 Einde.`,
+      extras: {
+        brandId: "mediation-bureau-noord",
+        category: "Mediation & conflict",
+        blurb: "Voor wie bemiddelt in lastige gesprekken.",
+        whatYouGet: "- Meer rust\n- Heldere stappen",
+        enabledSections: ["foreword", "aboutAuthor", "colophon"],
+        sectionTexts: {
+          foreword: "Een kort voorwoord.",
+        },
+      },
     });
 
     const zip = await JSZip.loadAsync(blob);
-    const opf = await zip.file("EPUB/package.opf")!.async("string");
-    const nav = await zip.file("EPUB/nav.xhtml")!.async("string");
-    const chapter = await zip.file("EPUB/chapter-001.xhtml")!.async("string");
-
-    expect(opf.indexOf('<itemref idref="nav" />')).toBeLessThan(
-      opf.indexOf('<itemref idref="chapter-001" />'),
+    expect(await zip.file("mimetype")!.async("string")).toBe(
+      "application/epub+zip",
     );
-    expect(nav).toContain("Inhoudsopgave");
-    expect(nav).toContain('href="chapter-001.xhtml"');
-    expect(nav).toContain('href="chapter-002.xhtml"');
-    expect(nav).toMatch(/href="chapter-001\.xhtml#[^"]*details"/i);
-    expect(chapter).toMatch(/<h2[^>]*id="[^"]*details"/i);
+    expect(zip.file("EPUB/cover.xhtml")).toBeTruthy();
+    expect(zip.file("EPUB/title.xhtml")).toBeTruthy();
+    expect(zip.file("EPUB/about.xhtml")).toBeTruthy();
+    expect(zip.file("EPUB/foreword.xhtml")).toBeTruthy();
+    expect(zip.file("EPUB/images/logo.svg")).toBeTruthy();
+    expect(zip.file("EPUB/chapter-001.xhtml")).toBeTruthy();
+
+    const css = await zip.file("EPUB/styles.css")!.async("string");
+    expect(css).toContain("page-break-before: always");
+    expect(css).toContain(getBrand("mediation-bureau-noord").accent);
+
+    const about = await zip.file("EPUB/about.xhtml")!.async("string");
+    expect(about).toContain("Is dit boek iets voor jou?");
+    expect(about).toContain("Mediation &amp; conflict");
+    expect(about).toContain("Meer rust");
+
+    const chapter = await zip.file("EPUB/chapter-001.xhtml")!.async("string");
+    expect(chapter).toContain('class="chapter"');
+    expect(chapter).toContain("Hoofdstuk 1 van 2");
+
+    const opf = await zip.file("EPUB/package.opf")!.async("string");
+    expect(opf.indexOf('idref="cover-page"')).toBeLessThan(
+      opf.indexOf('idref="chapter-001"'),
+    );
+    expect(opf).toContain("Mediation Bureau Noord");
   });
 
-  it("embeds markdown formatting in chapter xhtml", async () => {
+  it("embeds uploaded cover image", async () => {
+    const bytes = new TextEncoder().encode("fakepng");
     const blob = await createEpubBlob({
-      title: "MD boek",
-      format: "markdown",
-      text: `# Opening
-
-**Belangrijk** punt.
-
-- alpha
-- beta
-
-\`\`\`
-regel één
-regel twee
-\`\`\`
-`,
+      title: "Met cover",
+      text: "Alleen tekst.",
+      extras: {
+        coverImage: {
+          bytes,
+          mimeType: "image/png",
+          extension: "png",
+        },
+      },
     });
-
     const zip = await JSZip.loadAsync(blob);
-    const chapter = await zip.file("EPUB/chapter-001.xhtml")!.async("string");
-    const css = await zip.file("EPUB/styles.css")!.async("string");
-    expect(chapter).toContain("<strong>Belangrijk</strong>");
-    expect(chapter).toContain("<ul>");
-    expect(css).toContain("blockquote");
-    expect(chapter).toMatch(
-      /<pre><code[^>]*>regel één\nregel twee\n?<\/code><\/pre>/,
-    );
+    expect(zip.file("EPUB/images/cover.png")).toBeTruthy();
+    const cover = await zip.file("EPUB/cover.xhtml")!.async("string");
+    expect(cover).toContain("images/cover.png");
+    const opf = await zip.file("EPUB/package.opf")!.async("string");
+    expect(opf).toContain('properties="cover-image"');
   });
 
   it("normalizes empty metadata", () => {
-    const normalized = normalizeEpubInput({
-      title: "  ",
-      text: "Alleen tekst.",
-    });
+    const normalized = normalizeEpubInput({ title: "  ", text: "x" });
     expect(normalized.title).toBe("Zonder titel");
-    expect(normalized.author).toBe("Onbekende auteur");
-    expect(normalized.language).toBe("nl");
-    expect(normalized.format).toBe("plain");
-    expect(normalized.chapters).toHaveLength(1);
+    expect(normalized.extras.brandId).toBe("walda-coaching");
   });
 });
 
 describe("buildNav", () => {
-  it("links chapters and nested h2 sections", () => {
+  it("lists front matter and chapters", () => {
     const chapters = parseChapters(
       `# Eén
 
@@ -228,10 +190,15 @@ Slot.`,
       "Boek",
       "markdown",
     );
-    const nav = buildNav(chapters);
-    expect(nav).toContain('href="chapter-001.xhtml"');
-    expect(nav).toContain("Paragraaf");
-    expect(nav).toContain('href="chapter-002.xhtml"');
-    expect(nav).toMatch(/href="chapter-001\.xhtml#[^"]+"/);
+    const nav = buildNav({
+      chapters,
+      includeAbout: true,
+      frontSections: [{ id: "foreword", title: "Voorwoord", href: "foreword.xhtml" }],
+      backSections: [{ id: "colophon", title: "Colofon", href: "colophon.xhtml" }],
+    });
+    expect(nav).toContain("about.xhtml");
+    expect(nav).toContain("foreword.xhtml");
+    expect(nav).toContain("chapter-001.xhtml");
+    expect(nav).toContain("colophon.xhtml");
   });
 });

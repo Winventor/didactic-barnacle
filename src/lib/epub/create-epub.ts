@@ -1,9 +1,27 @@
 import JSZip from "jszip";
+import { brandLogoSvg, getBrand, type BrandId } from "./brands";
+import {
+  BACK_SECTION_IDS,
+  FRONT_SECTION_IDS,
+  SECTION_TITLES,
+  buildAboutPage,
+  buildCoverPage,
+  buildNav,
+  buildSectionPage,
+  buildTitlePage,
+} from "./front-matter";
+import {
+  DEFAULT_EXTRAS,
+  type CoverImageInput,
+  type EpubExtras,
+  type OptionalSectionId,
+} from "./options";
 import {
   parseChapters,
   type EpubChapter,
   type EpubFormat,
 } from "./parse-chapters";
+import { buildStylesheet } from "./stylesheet";
 import { escapeXml, slugify } from "./xml";
 
 export type CreateEpubInput = {
@@ -12,149 +30,23 @@ export type CreateEpubInput = {
   language?: string;
   text: string;
   format?: EpubFormat;
+  extras?: Partial<EpubExtras>;
 };
-
-const STYLESHEET = `body {
-  font-family: Georgia, "Times New Roman", serif;
-  line-height: 1.65;
-  margin: 1.2em;
-  color: #1a1a1a;
-}
-h1 {
-  font-size: 1.6em;
-  margin: 0 0 0.85em;
-  line-height: 1.25;
-}
-h2 {
-  font-size: 1.3em;
-  margin: 1.4em 0 0.55em;
-  line-height: 1.3;
-}
-h3 {
-  font-size: 1.12em;
-  margin: 1.2em 0 0.45em;
-  line-height: 1.35;
-}
-p {
-  margin: 0 0 0.9em;
-  text-indent: 0;
-}
-ul, ol {
-  margin: 0 0 0.9em 1.2em;
-  padding: 0;
-}
-ul {
-  list-style-type: disc;
-}
-ol {
-  list-style-type: decimal;
-}
-li {
-  margin: 0 0 0.35em;
-}
-blockquote {
-  margin: 0 0 0.9em;
-  padding: 0.15em 0 0.15em 0.9em;
-  border-left: 3px solid #bbb;
-  color: #333;
-  font-style: italic;
-}
-pre {
-  margin: 0 0 0.9em;
-  padding: 0.75em 0.9em;
-  background: #f3f3f3;
-  border: 1px solid #ddd;
-  overflow-x: auto;
-  font-size: 0.92em;
-  line-height: 1.45;
-  white-space: pre-wrap;
-}
-code {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 0.92em;
-}
-pre code {
-  font-size: 1em;
-}
-a {
-  color: #0b5f4b;
-  text-decoration: underline;
-}
-hr {
-  border: none;
-  border-top: 1px solid #ccc;
-  margin: 1.4em 0;
-}
-strong {
-  font-weight: bold;
-}
-em {
-  font-style: italic;
-}
-table {
-  border-collapse: collapse;
-  margin: 0 0 0.9em;
-  width: 100%;
-}
-th, td {
-  border: 1px solid #ccc;
-  padding: 0.35em 0.5em;
-  text-align: left;
-}
-th {
-  background: #f3f3f3;
-}
-img {
-  max-width: 100%;
-  height: auto;
-}
-nav#toc ol {
-  list-style-type: none;
-  margin: 0;
-  padding: 0;
-}
-nav#toc > ol > li {
-  margin: 0 0 0.65em;
-}
-nav#toc > ol > li > a {
-  font-weight: bold;
-  text-decoration: none;
-  color: #0b5f4b;
-}
-nav#toc > ol > li > a:hover,
-nav#toc > ol > li > a:focus {
-  text-decoration: underline;
-}
-nav#toc ol ol {
-  margin: 0.35em 0 0.2em 1.1em;
-  list-style-type: none;
-}
-nav#toc ol ol a {
-  font-weight: normal;
-  text-decoration: none;
-  color: #1a1a1a;
-}
-nav#toc ol ol a:hover,
-nav#toc ol ol a:focus {
-  text-decoration: underline;
-  color: #0b5f4b;
-}
-`;
 
 function chapterBodyOrPlaceholder(fragment: string): string {
   if (!fragment.trim()) {
     return "<p><em>(Geen tekst in dit hoofdstuk.)</em></p>";
   }
-  // Do not indent lines: that would corrupt <pre><code> content.
   return fragment.trim();
 }
 
 function buildChapterXhtml(
   bookTitle: string,
   chapter: EpubChapter,
+  index: number,
+  total: number,
 ): string {
   const body = chapterBodyOrPlaceholder(chapter.bodyXhtml);
-
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="nl" lang="nl">
@@ -163,97 +55,14 @@ function buildChapterXhtml(
   <title>${escapeXml(chapter.title || bookTitle)}</title>
   <link rel="stylesheet" type="text/css" href="styles.css" />
 </head>
-<body>
+<body class="chapter">
   <section id="${escapeXml(chapter.id)}">
+    <p class="chapter-mark">Hoofdstuk ${index + 1} van ${total}</p>
     <h1 id="${escapeXml(chapter.id)}-title">${escapeXml(chapter.title || chapter.id)}</h1>
 ${body}
   </section>
 </body>
 </html>
-`;
-}
-
-export function buildNav(chapters: EpubChapter[]): string {
-  const items = chapters
-    .map((chapter) => {
-      const href = `${chapter.id}.xhtml`;
-      // Chapter links open the chapter file (the relevant text). Section links
-      // use in-file anchors for ## headings inside that chapter.
-      const sectionItems = chapter.sections
-        .filter((section) => section.level === 2)
-        .map(
-          (section) =>
-            `        <li><a href="${href}#${escapeXml(section.id)}">${escapeXml(section.title)}</a></li>`,
-        )
-        .join("\n");
-
-      const nested =
-        sectionItems.length > 0
-          ? `\n      <ol>\n${sectionItems}\n      </ol>`
-          : "";
-
-      return `      <li><a href="${href}">${escapeXml(chapter.title)}</a>${nested}</li>`;
-    })
-    .join("\n");
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="nl" lang="nl">
-<head>
-  <meta charset="UTF-8" />
-  <title>Inhoudsopgave</title>
-  <link rel="stylesheet" type="text/css" href="styles.css" />
-</head>
-<body>
-  <nav epub:type="toc" id="toc">
-    <h1>Inhoudsopgave</h1>
-    <ol>
-${items}
-    </ol>
-  </nav>
-</body>
-</html>
-`;
-}
-
-function buildPackage(
-  title: string,
-  author: string,
-  language: string,
-  bookId: string,
-  chapters: EpubChapter[],
-  modified: string,
-): string {
-  const manifestChapters = chapters
-    .map(
-      (chapter) =>
-        `    <item id="${escapeXml(chapter.id)}" href="${escapeXml(chapter.id)}.xhtml" media-type="application/xhtml+xml" />`,
-    )
-    .join("\n");
-
-  const spineChapters = chapters
-    .map((chapter) => `    <itemref idref="${escapeXml(chapter.id)}" />`)
-    .join("\n");
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="book-id" version="3.0" xml:lang="${escapeXml(language)}">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="book-id">${escapeXml(bookId)}</dc:identifier>
-    <dc:title>${escapeXml(title)}</dc:title>
-    <dc:creator>${escapeXml(author)}</dc:creator>
-    <dc:language>${escapeXml(language)}</dc:language>
-    <meta property="dcterms:modified">${modified}</meta>
-  </metadata>
-  <manifest>
-    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav" />
-    <item id="css" href="styles.css" media-type="text/css" />
-${manifestChapters}
-  </manifest>
-  <spine>
-    <itemref idref="nav" />
-${spineChapters}
-  </spine>
-</package>
 `;
 }
 
@@ -267,42 +76,245 @@ function buildContainer(): string {
 `;
 }
 
+function mergeExtras(partial?: Partial<EpubExtras>): EpubExtras {
+  return {
+    ...DEFAULT_EXTRAS,
+    ...partial,
+    enabledSections: partial?.enabledSections ?? DEFAULT_EXTRAS.enabledSections,
+    sectionTexts: {
+      ...DEFAULT_EXTRAS.sectionTexts,
+      ...(partial?.sectionTexts ?? {}),
+    },
+  };
+}
+
+function defaultColophon(brandName: string, title: string, author: string): string {
+  return `Titel: ${title}
+Auteur: ${author}
+Uitgave: ${brandName}
+Vormgeving: Katern-sjabloon (vaste lay-out per handelsnaam)
+
+Deze uitgave is bedoeld voor persoonlijk of professioneel gebruik binnen de context van ${brandName}.`;
+}
+
 export function normalizeEpubInput(input: CreateEpubInput): {
   title: string;
   author: string;
   language: string;
   format: EpubFormat;
   chapters: EpubChapter[];
+  extras: EpubExtras;
+  brandId: BrandId;
 } {
   const title = input.title.trim() || "Zonder titel";
   const author = (input.author ?? "").trim() || "Onbekende auteur";
   const language = (input.language ?? "nl").trim() || "nl";
   const format: EpubFormat = input.format === "markdown" ? "markdown" : "plain";
+  const extras = mergeExtras(input.extras);
   const chapters = parseChapters(input.text, title, format);
-  return { title, author, language, format, chapters };
+  return {
+    title,
+    author,
+    language,
+    format,
+    chapters,
+    extras,
+    brandId: extras.brandId,
+  };
 }
 
-/** Build a valid EPUB 3 blob from title/author/text. */
+function coverMedia(cover?: CoverImageInput | null): {
+  hasCoverImage: boolean;
+  href: string;
+  mime: string;
+  bytes?: Uint8Array;
+} {
+  if (!cover?.bytes?.length) {
+    return { hasCoverImage: false, href: "", mime: "" };
+  }
+  return {
+    hasCoverImage: true,
+    href: `images/cover.${cover.extension}`,
+    mime: cover.mimeType,
+    bytes: cover.bytes,
+  };
+}
+
+/** Build a valid EPUB 3 blob with fixed brand layout. */
 export async function createEpubBlob(input: CreateEpubInput): Promise<Blob> {
-  const { title, author, language, chapters } = normalizeEpubInput(input);
+  const { title, author, language, chapters, extras } =
+    normalizeEpubInput(input);
+  const brand = getBrand(extras.brandId);
   const zip = new JSZip();
   const modified = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const bookId = `urn:uuid:${crypto.randomUUID()}`;
+  const cover = coverMedia(extras.coverImage);
+
+  const enabled = new Set(extras.enabledSections);
+  const sectionText = (id: OptionalSectionId) => {
+    const raw = (extras.sectionTexts[id] ?? "").trim();
+    if (raw) return raw;
+    if (id === "colophon") return defaultColophon(brand.name, title, author);
+    if (id === "aboutAuthor") {
+      return `${author} werkt vanuit ${brand.name}. ${brand.tagline}.`;
+    }
+    return "";
+  };
+
+  const frontSections = FRONT_SECTION_IDS.filter((id) => enabled.has(id)).map(
+    (id) => ({
+      id,
+      title: SECTION_TITLES[id],
+      href: `${id}.xhtml`,
+      text: sectionText(id),
+      bodyClass: "frontmatter" as const,
+    }),
+  );
+
+  const backSections = BACK_SECTION_IDS.filter((id) => enabled.has(id)).map(
+    (id) => ({
+      id,
+      title: SECTION_TITLES[id],
+      href: `${id}.xhtml`,
+      text: sectionText(id),
+      bodyClass: "backmatter" as const,
+    }),
+  );
 
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   zip.folder("META-INF")!.file("container.xml", buildContainer());
 
   const epub = zip.folder("EPUB")!;
-  epub.file("styles.css", STYLESHEET);
-  epub.file("nav.xhtml", buildNav(chapters));
+  const images = epub.folder("images")!;
+  images.file("logo.svg", brandLogoSvg(brand));
+  if (cover.hasCoverImage && cover.bytes) {
+    images.file(`cover.${extras.coverImage!.extension}`, cover.bytes);
+  }
+
+  epub.file("styles.css", buildStylesheet(brand));
   epub.file(
-    "package.opf",
-    buildPackage(title, author, language, bookId, chapters, modified),
+    "cover.xhtml",
+    buildCoverPage({
+      title,
+      author,
+      brand,
+      category: extras.category,
+      hasCoverImage: cover.hasCoverImage,
+      coverHref: cover.href,
+    }),
+  );
+  epub.file(
+    "title.xhtml",
+    buildTitlePage({
+      title,
+      author,
+      brand,
+      category: extras.category,
+    }),
+  );
+  epub.file(
+    "about.xhtml",
+    buildAboutPage({
+      title,
+      brand,
+      category: extras.category,
+      blurb: extras.blurb,
+      whatYouGet: extras.whatYouGet,
+    }),
   );
 
-  chapters.forEach((chapter) => {
-    epub.file(`${chapter.id}.xhtml`, buildChapterXhtml(title, chapter));
+  for (const section of [...frontSections, ...backSections]) {
+    epub.file(
+      section.href,
+      buildSectionPage({
+        id: section.id,
+        title: section.title,
+        text: section.text,
+        bodyClass: section.bodyClass,
+      }),
+    );
+  }
+
+  epub.file(
+    "nav.xhtml",
+    buildNav({
+      chapters,
+      includeAbout: true,
+      frontSections,
+      backSections,
+    }),
+  );
+
+  chapters.forEach((chapter, index) => {
+    epub.file(
+      `${chapter.id}.xhtml`,
+      buildChapterXhtml(title, chapter, index, chapters.length),
+    );
   });
+
+  const manifestExtras = [
+    `    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml" />`,
+    `    <item id="title-page" href="title.xhtml" media-type="application/xhtml+xml" />`,
+    `    <item id="about-page" href="about.xhtml" media-type="application/xhtml+xml" />`,
+    ...frontSections.map(
+      (s) =>
+        `    <item id="${s.id}" href="${s.href}" media-type="application/xhtml+xml" />`,
+    ),
+    ...backSections.map(
+      (s) =>
+        `    <item id="${s.id}" href="${s.href}" media-type="application/xhtml+xml" />`,
+    ),
+    `    <item id="logo" href="images/logo.svg" media-type="image/svg+xml" />`,
+  ];
+
+  if (cover.hasCoverImage) {
+    manifestExtras.push(
+      `    <item id="cover-image" href="${cover.href}" media-type="${cover.mime}" properties="cover-image" />`,
+    );
+  }
+
+  const manifestChapters = chapters
+    .map(
+      (chapter) =>
+        `    <item id="${escapeXml(chapter.id)}" href="${escapeXml(chapter.id)}.xhtml" media-type="application/xhtml+xml" />`,
+    )
+    .join("\n");
+
+  const spine = [
+    `    <itemref idref="cover-page" />`,
+    `    <itemref idref="title-page" />`,
+    `    <itemref idref="about-page" />`,
+    ...frontSections.map((s) => `    <itemref idref="${s.id}" />`),
+    `    <itemref idref="nav" />`,
+    ...chapters.map((chapter) => `    <itemref idref="${escapeXml(chapter.id)}" />`),
+    ...backSections.map((s) => `    <itemref idref="${s.id}" />`),
+  ].join("\n");
+
+  const opf = `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="book-id" version="3.0" xml:lang="${escapeXml(language)}">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">${escapeXml(bookId)}</dc:identifier>
+    <dc:title>${escapeXml(title)}</dc:title>
+    <dc:creator>${escapeXml(author)}</dc:creator>
+    <dc:language>${escapeXml(language)}</dc:language>
+    <dc:publisher>${escapeXml(brand.name)}</dc:publisher>
+    <dc:subject>${escapeXml(extras.category || "Algemeen")}</dc:subject>
+    <meta property="dcterms:modified">${modified}</meta>
+    ${cover.hasCoverImage ? `<meta name="cover" content="cover-image" />` : ""}
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav" />
+    <item id="css" href="styles.css" media-type="text/css" />
+${manifestExtras.join("\n")}
+${manifestChapters}
+  </manifest>
+  <spine>
+${spine}
+  </spine>
+</package>
+`;
+
+  epub.file("package.opf", opf);
 
   return zip.generateAsync({
     type: "blob",
@@ -316,4 +328,19 @@ export function suggestedFilename(title: string): string {
   return `${slugify(title)}.epub`;
 }
 
-export type { EpubChapter, EpubFormat };
+export type {
+  EpubChapter,
+  EpubFormat,
+  EpubExtras,
+  BrandId,
+  OptionalSectionId,
+  CoverImageInput,
+};
+export { BRAND_LIST, getBrand } from "./brands";
+export {
+  BOOK_CATEGORIES,
+  OPTIONAL_SECTIONS,
+  DEFAULT_EXTRAS,
+} from "./options";
+// re-export buildNav for tests that import from create-epub historically
+export { buildNav } from "./front-matter";

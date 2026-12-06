@@ -197,6 +197,114 @@
   line-height: 1.45;
 }
 
+.katern-layout-guide {
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--k-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, white 58%, var(--k-paper));
+  padding: 0.95rem 1.05rem 1.05rem;
+}
+
+.katern-layout-guide ol {
+  margin: 0.55rem 0 0;
+  padding-left: 1.2em;
+  color: var(--k-ink-soft);
+  line-height: 1.5;
+}
+
+.katern-layout-guide li {
+  margin: 0 0 0.25rem;
+}
+
+.katern-brand-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .katern-brand-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.katern-brand-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.7rem;
+  align-items: start;
+  border: 1px solid var(--k-line);
+  border-radius: 2px;
+  padding: 0.7rem 0.8rem;
+  background: color-mix(in srgb, white 70%, var(--brand-soft, var(--k-paper)));
+  cursor: pointer;
+}
+
+.katern-brand-card.is-active {
+  border-color: color-mix(in srgb, var(--brand-accent, var(--k-moss)) 55%, var(--k-line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-accent, var(--k-moss)) 18%, transparent);
+}
+
+.katern-brand-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.katern-brand-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.2rem;
+  border-radius: 2px;
+  background: var(--brand-accent, var(--k-moss));
+}
+
+.katern-brand-card strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.katern-brand-card small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--k-ink-soft);
+  line-height: 1.35;
+}
+
+.katern-options-grid {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.katern-option-block {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--k-line);
+}
+
+.katern-option-block textarea {
+  width: 100%;
+  border: 1px solid var(--k-line);
+  background: color-mix(in srgb, white 72%, var(--k-paper));
+  color: var(--k-ink);
+  border-radius: 2px;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+}
+
+.katern-format-option strong {
+  display: block;
+}
+
+.katern-format-option small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--k-ink-soft);
+  font-weight: 400;
+}
+
 .katern-toc {
   border: 1px solid var(--k-line);
   border-radius: 2px;
